@@ -15,7 +15,7 @@ class Program
     static Dictionary<string, int> ranges2region_ids = new Dictionary<string, int>(); static HttpClient client = new HttpClient(); static HttpClient site;
     static Dictionary<string, int> region2id = new Dictionary<string, int>(); static Dictionary<int, string> id2region = new Dictionary<int, string>(); static int c = 0;
     static Dictionary<int, slicedata> total = new Dictionary<int, slicedata>() { { 0, new slicedata { reg = 0, ip4 = 0, ip6 = 0 } } }; static Regex iprgx = new Regex(@"^(\d{1,3}\.\d{1,3}\.\d{1,3})\.\d{1,3}$");
-    static Dictionary<string, Dictionary<int, int>> resulttable = new Dictionary<string, Dictionary<int, int>>(); static string lang; static int startyear = 2002;
+    static Dictionary<string, Dictionary<int, int>> resulttable = new Dictionary<string, Dictionary<int, int>>(); static string lang; static int startyear;
     static void save(HttpClient site, string title, string text)
     {
         var doc = new XmlDocument(); var result = site.GetAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&meta=tokens&type=csrf").Result; if (!result.IsSuccessStatusCode) return;
@@ -36,7 +36,10 @@ class Program
             return ranges2region_ids[range];
         else try {
                 json data = JsonConvert.DeserializeObject<json>(client.GetStringAsync("http://ip-api.com/json/" + range).Result); Thread.Sleep(1470); string region = data.country + "!" + data.regionName;
-                region2id.Add(region, ++c); id2region.Add(c, region); ranges2region_ids.Add(range, c); return c;
+                if (!region2id.ContainsKey(region)) {
+                    region2id.Add(region, ++c); id2region.Add(c, region);
+                }
+                ranges2region_ids.Add(range, region2id[region]); return region2id[region];
             }
             catch (Exception e) {
                 Console.WriteLine("http://ip-api.com/json/" + range + "\n" + e.ToString()); return 0;
@@ -54,7 +57,7 @@ class Program
     {
         for (int y = 2002; y <= 2024; y = y + 2)
             total.Add(y, new slicedata { reg = 0, ip4 = 0, ip6 = 0 });
-        foreach (int part in new int[] { 2012, 2024 }) {
+        foreach (int part in new int[] { 2016, 2024 }) {
             var temp_table = JsonConvert.DeserializeObject<Dictionary<string, Dictionary<int, int>>>(new StreamReader(lang + part + ".txt").ReadToEnd());
             foreach (var region in temp_table.Keys) {
                 initialize_resulttable_row(region);
@@ -150,7 +153,8 @@ class Program
     }
     static void Main()
     {
-        var creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); site = Site(creds[0], creds[1]); lang = new StreamReader("lang.txt").ReadToEnd();
+        var creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); site = Site(creds[0], creds[1]);
+        var data = new StreamReader("lang.txt").ReadToEnd().Replace("\r", "").Split('\n'); lang = data[0]; startyear = int.Parse(data[1]);
         if (Environment.OSVersion.ToString().Contains("Windows")) merge(); else read_part();        
     }
 }
