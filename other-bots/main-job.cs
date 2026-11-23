@@ -308,7 +308,7 @@ class Program
         var apats = new HashSet<string>();
         var connect = new MySqlConnection(creds[2].Replace("%project%", "ruwiki"));
         connect.Open();
-        var command = new MySqlCommand("select cast(user_name as char) user from user_groups join user on user_id = ug_user where ug_group = \"editor\" or ug_group = \"autoreview\";", connect) { CommandTimeout = 99999 };
+        var command = new MySqlCommand("select cast(user_name as char) user from user_groups join user on user_id = ug_user where ug_group = 'editor' or ug_group = 'autoreview';", connect) { CommandTimeout = 99999 };
         var r = command.ExecuteReader();
         while (r.Read())
             apats.Add(r.GetString(0));
@@ -316,7 +316,7 @@ class Program
 
         connect = new MySqlConnection(creds[2].Replace("%project%", "commonswiki"));
         connect.Open();
-        command = new MySqlCommand("select cast(user_name as char) user from user_groups join user on user_id = ug_user where ug_group = \"filemover\";", connect) { CommandTimeout = 99999 };
+        command = new MySqlCommand("select cast(user_name as char) user from user_groups join user on user_id = ug_user where ug_group = 'filemover';", connect) { CommandTimeout = 99999 };
         r = command.ExecuteReader();
         while (r.Read())
             globalusers.Add(r.GetString(0));
@@ -475,8 +475,8 @@ class Program
     static void cheka_update()
     {
         string cheka_current_text = readpage("ВП:Коллективные итоги на КУ"); var header_rgx = new Regex(@"== *\[\[:([^=]*)\]\] *=="); int number_of_nominations = header_rgx.Matches(cheka_current_text).Count;
-        string excluded_pages = "пропущены "; string new_nominated = "вынесены ";
-        var afd_template = new Regex(@"\{\{ *(КУ|К удалению|afdd?) *\| *([^}|]+) *[|}]", RegexOptions.IgnoreCase); var articles_for_skip = new Regex(@"(^[A-Z]{1,3} ?[\dА-Я]|^Файл:Герб|\(число\))"); int limit = 60;
+        string excluded_pages = ""; string new_nominated = "";
+        var afd_template = new Regex(@"\{\{ *(КУ|К удалению|afdd?) *\| *([^}|]+) *[|}]", RegexOptions.IgnoreCase); var articles_for_skip = new Regex(@"(^[A-Z]{1,3} ?[\dА-Я]|\(число\))"); int limit = 60;
         if (number_of_nominations <= limit - 5) {
             var nominated_before = new List<string>();
             foreach (Match h in header_rgx.Matches(cheka_current_text))
@@ -493,7 +493,7 @@ class Program
                             string nominated_page = r.GetAttribute("title");
                             if (!nominated_before.Contains(nominated_page))
                                 if (articles_for_skip.IsMatch(nominated_page))
-                                    excluded_pages += "[[" + nominated_page + "]], ";
+                                    excluded_pages += "* [[" + nominated_page + "]]\n";
                                 else {
                                     string pagetext = readpage(nominated_page);
                                     string date = afd_template.Match(pagetext).Groups[2].Value;
@@ -515,7 +515,8 @@ class Program
                                 }
                         }
             }
-        end: save("ru", "ВП:Коллективные итоги на КУ", cheka_current_text, new_nominated + (excluded_pages.Length > 10 ? excluded_pages : ""));
+        end: save("ru", "ВП:Коллективные итоги на КУ", cheka_current_text, new_nominated);
+            rsave("ВП:Коллективные итоги на КУ/Пропущенное", excluded_pages);
         }
     }
     static string iso_to_ru_date(string date)
@@ -706,11 +707,11 @@ class Program
         MySqlConnection connect; MySqlCommand command;
         if (global) {
             connect = new MySqlConnection(creds[2].Replace("%project%", "centralauth")); command = new MySqlCommand(
-                "SELECT cast(gu_name as char) user FROM global_user_groups JOIN globaluser ON gu_id=gug_user WHERE gug_group=\"" + flag + "\";", connect);
+                "SELECT cast(gu_name as char) user FROM global_user_groups JOIN globaluser ON gu_id=gug_user WHERE gug_group='" + flag + "';", connect);
         }
         else {
             connect = new MySqlConnection(creds[2].Replace("%project%", "ruwiki")); command = new MySqlCommand(
-                "select cast(user_name as char) user from user_groups join user on user_id = ug_user where ug_group = \"" + flag + "\"", connect);
+                "select cast(user_name as char) user from user_groups join user on user_id = ug_user where ug_group = '" + flag + "'", connect);
         }
         connect.Open(); var rdr = command.ExecuteReader();
         while (rdr.Read()) {
@@ -879,7 +880,7 @@ class Program
     }
     static void check_for_blockers_and_generate_new_text_and_comment(string page_for_processing, Match m)
     {
-        if (lang_from_template.Length > 1 && lang_from_template[1] != '=' && !incorrect_prefixes.IsMatch(lang_from_template) /*&& !isDisambig(lang_from_template, iw_pagename) && !iw_pagename.Contains('#')*/) {
+        if (lang_from_template.Length > 1 && lang_from_template[1] != '=' && !incorrect_prefixes.IsMatch(lang_from_template) /*&& !isDisambig(lang_from_template, iw_pagename)*/ && !iw_pagename.Contains('#')) {
             if (CorrectLocalPageFound(page_for_processing)) {
                 string text_in_article_for_replacement = m.Groups[0].Value, newlink;
                 var replacement_rgx = new Regex(Regex.Escape(text_in_article_for_replacement));
@@ -1074,7 +1075,7 @@ class Program
             var bots = new Dictionary<string, most_edits_record>();
             var connect = new MySqlConnection(creds[2].Replace("%project%", lang + "wiki"));
             connect.Open();
-            var command = new MySqlCommand("select distinct cast(log_title as char) bot from logging where log_type=\"rights\" and log_params like \"%bot%\";", connect) { CommandTimeout = 9999 };
+            var command = new MySqlCommand("select distinct cast(log_title as char) bot from logging where log_type='rights' and log_params like '%bot%';", connect) { CommandTimeout = 9999 };
             var reader = command.ExecuteReader();
             while (reader.Read()) {
                 string bot = reader.GetString("bot").Replace("_", " ");
@@ -1548,7 +1549,7 @@ class Program
             creators.Clear();
             Dictionary<string, Dictionary<string, int>> bestusers = new Dictionary<string, Dictionary<string, int>>(); HashSet<string> bots = new HashSet<string>(), disambs = new HashSet<string>();
             connect = new MySqlConnection(creds[2].Replace("%project%", lang + "wiki")); connect.Open();
-            command = new MySqlCommand("select distinct cast(log_title as char) title from logging where log_type=\"rights\" and log_params like \"%bot%\";", connect) { CommandTimeout = 9999 };
+            command = new MySqlCommand("select distinct cast(log_title as char) title from logging where log_type='rights' and log_params like '%bot%';", connect) { CommandTimeout = 9999 };
             rdr = command.ExecuteReader();
             while (rdr.Read()) {
                 string bot = rdr.GetString("title");
@@ -2039,7 +2040,6 @@ class Program
         creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); creds[2] = creds[2].Replace("Disabled", "none");
         site = login("ru", creds[0], creds[1], creds[3]); site.DefaultRequestHeaders.Add("Accept", "text/csv"); now = DateTime.Now;
         //iw_replacer();
-
         try { cheka_update(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { new_pages(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { user_activity_stats_days(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
@@ -2075,7 +2075,7 @@ class Program
             try { most_watched_pages(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
             try { most_active_users(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
             try { page_creators(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
-            //try { iw_replacer(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
+            try { iw_replacer(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         }
     }
 }
