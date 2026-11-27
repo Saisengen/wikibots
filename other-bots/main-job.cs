@@ -35,7 +35,14 @@ class Program
     static string cell(int number) { if (number == 0) return ""; else return number.ToString(); }
     static string escape_comment(string comment)
     {
-        string result = comment.Replace("[[К", "[[:К").Replace("[[C", "[[:C"); if (result.Contains("{") || result.Contains("}") || result.Contains("|")) result = "<nowiki>" + result + "</nowiki>"; return result;
+        if (comment == null)
+            return "";
+        else {
+            string result = comment.Replace("[[", "[[:");
+            if (result.Contains("{") || result.Contains("}") || result.Contains("|"))
+                result = "<nowiki>" + result + "</nowiki>";
+            return result;
+        }
     }
     static HttpClient login(string lang, string login, string password, string ua)
     {
@@ -2039,7 +2046,6 @@ class Program
     {
         creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); creds[2] = creds[2].Replace("Disabled", "none");
         site = login("ru", creds[0], creds[1], creds[3]); site.DefaultRequestHeaders.Add("Accept", "text/csv"); now = DateTime.Now;
-        //iw_replacer();
         try { cheka_update(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { new_pages(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { user_activity_stats_days(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
