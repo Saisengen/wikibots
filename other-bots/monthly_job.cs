@@ -44,21 +44,20 @@ class Program
     {
         creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); site = login("ru", creds[0], creds[1], creds[3]);
         //extlinks_counter();
-        try { monthly_deleted_and_moved_cats_containing_pages(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
-        try { removing_orphan_article_tag(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
+        try { pats_awarding(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { dm89_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { incorrect_redirects(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
-        try { pats_awarding(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { likes_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { adminstats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { action_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { popular_userscripts(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { summary_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
-        try { incorrect_redirects(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { apat_for_filemovers(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { popular_wd_items_without_ru(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { most_watched_pages(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { most_active_users(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
+        try { monthly_deleted_and_moved_cats_containing_pages(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
+        try { removing_orphan_article_tag(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { page_creators(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { pageview_peaks(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { iw_replacer(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
