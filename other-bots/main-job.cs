@@ -22,11 +22,10 @@ public class Continue { public string apcontinue; public string @continue; }
 class Program
 {
     static DateTime now; static string[] genitive_month = new string[13] { "", "января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря" }, creds;
-    static HttpClient site; static MySqlCommand command; static MySqlDataReader rdr; static MySqlConnection connect;
+    static HttpClient site;
     static string e(string input) { return Uri.EscapeDataString(input); } static int i(Object input) { return Convert.ToInt32(input); }
     static string readpage(string input) { return site.GetStringAsync("https://ru.wikipedia.org/wiki/" + e(input) + "?action=raw").Result; }
     static bool page_exists(string domain, string pagename) { return !site.GetStringAsync("https://" + domain + ".org/w/api.php?action=query&format=xml&prop=info&titles=" + e(pagename)).Result.Contains("page _idx=\"-1\""); }
-    static string cell(int number) { if (number == 0) return ""; else return number.ToString(); }
     static string escape_comment(string comment)
     {
         if (comment == null)
@@ -665,7 +664,8 @@ class Program
                             while (r.Read())
                                 if (r.Name == "p") {
                                     string title = r.GetAttribute("title");
-                                    result += type == "nonredirects" ? "#[[:" + title + "]]\n" : "#[https://ru.wikipedia.org/w/index.php?title=" + e(title) + "&redirect=no " + title + "]\n";
+                                    result += type == "nonredirects" ? "#[[:" + title + "]]\n" : "#[https://ru.wikipedia.org/w/index.php?title=" + title.Replace(" ", "_").Replace("%", "%25").Replace("&", "%26")
+                                        .Replace("?", "%3F").Replace("+", "%2B").Replace("=", "%3D").Replace("\"", "%22") + "&redirect=no " + title + "]\n";
                                 }
                         }
                     }
