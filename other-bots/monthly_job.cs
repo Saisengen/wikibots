@@ -120,7 +120,8 @@ class Program
             else
                 shortenedlinks.Add(l.Key, l.Value);
         }
-        string result = "{|class=\"standard\"\n!Место!!Число&nbsp;ссылок!!style=\"text-align:left\"|из рувики на данный сайт или его раздел";
+        string result = "{|class=\"standard\" style=\"word-break:break-all\"\n!style=\"white-space:nowrap\"|Место!!style=\"white-space:nowrap\"|Число ссылок из рувики на!!style=\"text-align:left;white-space:nowrap\"" +
+            "|данный сайт или его раздел";
         int counter = 0;
         foreach (var l in shortenedlinks.OrderByDescending(l => l.Value))
             if (l.Value < 100)
@@ -936,8 +937,7 @@ class Program
     {
         var result = "[[К:Википедия:Статистика и прогнозы]]{{shortcut|ВП:СИС}}<center>Статистика собирается по незакомментированным включениям importScript/.load/.using/.getscript на скриптовых страницах " +
             "участников рувики, а также их global.js-файлах на Мете. Отсортировано по числу активных участников - сделавших хоть одно действие за последний месяц. Показаны лишь скрипты, имеющие более " +
-            "одного включения. Статистику использования гаджетов см. [[Special:GadgetUsage|тут]]. Подробная разбивка скриптов по страницам - [[/details|тут]]. Обновлено " + now.ToString("dd.MM.yyyy") +
-            ". \n{|class=\"standard sortable\"\n!Скрипт!!Активных!!Неактивных!!Всего";
+            "одного включения. Статистику использования гаджетов см. [[Special:GadgetUsage|тут]]. Подробная разбивка скриптов по страницам - [[/details|тут]].\n{|class=\"standard sortable\"\n!Скрипт!!Активных!!Неактивных!!Всего";
         foreach (string skin in new string[] { "common", "monobook", "vector", "cologneblue", "minerva", "timeless", "simple", "myskin", "modern" }) {
             string offset = "", query = "https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=search&srsearch=" + skin + ".js&srnamespace=2&srlimit=max&srprop=";
             while (offset != null) {
@@ -1272,7 +1272,7 @@ class Program
         { disambs = new Dictionary<string, bool>(), dis_cat_name = "Страницы значений по алфавиту" } } }; static Dictionary<string, bool> AfDpages = new Dictionary<string, bool>();
     static Regex iw1 = new Regex(@"\{\{ *" + template_names + @" *\| *([^{}|]*) *(\| *nocat=1|) *\}\}"), iw4 = new Regex(@"\{\{ *" + template_names + @" *\| *([^{}|]*) *\| *4 *= *([^{}|]*) *(\| *nocat=1|) *\}\}"),
         iw3 = new Regex(@"\{\{ *" + template_names + @" *\| *([^{}|]*) *\| *([^{}|]*) *\| *([^{}|]*) *\| *([^{}|]*) *(\| *nocat=1|) *\}\}"), iw0 = new Regex(@"\[\[ *: *([\w\-]*) *: *([^[|\]]*) *\| *([^[|\]]*) *\]\]"),
-        iw5 = new Regex(@"\{\{ *" + template_names + @" *\| *([^{}|]*) *\| *3 *= *([^{}|]*) *\| *4 *= *([^{}|]*) *(\| *nocat=1|) *\}\}"),
+        iw5 = new Regex(@"\{\{ *" + template_names + @" *\| *([^{}|]*) *\| *3 *= *([^{}|]*) *\| *4 *= *([^{}|]*) *(\| *nocat=1|) *\}\}"), regex_text = new Regex(@"\[\[[^[\]#]*#[^[\]#]*\]\]"),
         incorrect_prefixes = new Regex("commons|.*[а-я].*|wik|voy|iarchive|wikisource|incubator|file|wmru|mw|openstreetmap|category|image|media|user", RegexOptions.IgnoreCase);
     static Dictionary<string, Dictionary<string, bool>> redirs = new Dictionary<string, Dictionary<string, bool>>();
     static Dictionary<string, int> needed_articles = new Dictionary<string, int>(); static Pair deletion_cats = new Pair() { First = "К:Википедия:Кандидаты на удаление", Second = "К:Википедия:К быстрому удалению" };
@@ -1300,14 +1300,16 @@ class Program
             rsave("ВП:К созданию/Из шаблонов \"не переведено\"", result + "\n|}");
         }
     }
-    static bool isntRedirectOrARedirectToSection(string lang, string pagename)
+    static bool IsNotARedirectOrIsARedirectToSection(string lang, string pagename)
     {
+        if (pagename == null || lang == null)
+            return false;
         if (!redirs.ContainsKey(lang))
             redirs.Add(lang, new Dictionary<string, bool>());
         if (redirs[lang].ContainsKey(pagename))
             return redirs[lang][pagename];
         string apiout = site.GetStringAsync("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=xml&prop=info&titles=" + e(pagename)).Result; string content = readpage(lang, pagename);
-        if (apiout.Contains("redirect=") && !content.Contains('#')) {
+        if (apiout.Contains("redirect=") && !regex_text.IsMatch(content)) {
             redirs[lang].Add(pagename, false); return false;
         }
         else {
@@ -1316,6 +1318,8 @@ class Program
     }
     static bool isDisambig(string lang, string pagename)
     {
+        if (pagename == null || lang == null)
+            return false;
         if (!disambs.ContainsKey(lang)) //НЕ ЗАМЕНЯТЬ RU НА LANG, ТУТ ИДЁТ ПОЛУЧЕНИЕ ИНТЕРВИЧНЫХ ИМЁН ДИЗОВ
             foreach (var cat in "Страницы значений по алфавиту|Страницы значений".Split('|')) {
                 var rr = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&prop=langlinks&lllang=" + lang + "&titles=category:" + cat).Result));
@@ -1351,7 +1355,7 @@ class Program
             while (rr.Read())
                 if (rr.Name == "ll" && rr.NodeType == XmlNodeType.Element) {
                     rr.Read(); string candidate = rr.Value;
-                    if (!isDisambig("ru", candidate) && isntRedirectOrARedirectToSection("ru", candidate) && !onAfD(candidate) && candidate != page_for_processing) {
+                    if (!isDisambig("ru", candidate) && IsNotARedirectOrIsARedirectToSection("ru", candidate) && !onAfD(candidate) && candidate != page_for_processing) {
                         new_home_pagename = candidate; return true;
                     }
                 }
