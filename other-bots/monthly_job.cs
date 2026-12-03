@@ -42,7 +42,7 @@ class Program
                         {"03","сакавіка"}, {"04","красавіка"}, {"05","траўня"}, {"06","чэрвеня"}, {"07","ліпеня"}, {"08","жніўня"}, {"09","верасня"}, {"10","кастрычніка"}, {"11","лістапада"}, {"12","снежня"} } } };
     static void Main()
     {
-        creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); site = login("ru", creds[0], creds[1], creds[3]);
+        creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); site = login("ru", creds[0], creds[1], creds[3]); creds[2] = creds[2].Replace("Disabled", "none");
         //extlinks_counter();
         try { pats_awarding(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { dm89_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
@@ -62,7 +62,8 @@ class Program
         try { pageview_peaks(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { iw_replacer(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
     }
-    static string readpage(string input) { return site.GetStringAsync("https://ru.wikipedia.org/wiki/" + e(input) + "?action=raw").Result; }
+    static string readpage(string lang, string input) { return site.GetStringAsync("https://" + lang + ".wikipedia.org/wiki/" + e(input) + "?action=raw").Result; }
+    static string rreadpage(string input) { return readpage("ru", input); }
     static HttpClient login(string lang, string login, string password, string ua)
     {
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true, UseCookies = true, CookieContainer = new CookieContainer() }); client.DefaultRequestHeaders.Add("User-Agent", ua);
@@ -267,7 +268,7 @@ class Program
     static void remove_template_from_non_orphan_page()
     {
         try {
-            string pagetext = readpage(orphan_article);
+            string pagetext = rreadpage(orphan_article);
             save("ru", orphan_article, pagetext.Replace("{{изолированная статья|", "{{subst:ET|").Replace("{{Изолированная статья|", "{{subst:ET|"), "удаление неактуального шаблона изолированной статьи");
             legit_link_found = true;
         } catch { }
@@ -284,10 +285,10 @@ class Program
                 if (rdr.NodeType == XmlNodeType.Element && rdr.Name == "categoryinfo")
                     cats[cat] = i(rdr.GetAttribute("pages"));
         }
-        string vus_text = readpage("Википедия:К восстановлению");
+        string vus_text = rreadpage("Википедия:К восстановлению");
         var non_summaried_vus = new Regex(@"[^>]\[\[([^\]]*)\]\][^<]");
 
-        string stat_text = readpage("ВП:Статистика/Завалы");
+        string stat_text = rreadpage("ВП:Статистика/Завалы");
         string result = "\n|-\n|{{subst:#time:j.m.Y}}||" + cats["Википедия:Статьи для срочного улучшения"] + "||" + cats["Википедия:Незакрытые обсуждения статей для улучшения"] + "||" + cats["Википедия:" +
             "Кандидаты на удаление"] + "||" + cats["Википедия:Незакрытые обсуждения удаления страниц"] + "||" + cats["Википедия:Статьи для переименования"] + "||" + cats["Википедия:Незакрытые обсуждения " +
             "переименования страниц"] + "||" + cats["Википедия:Кандидаты на объединение"] + "||" + cats["Википедия:Незакрытые обсуждения объединения страниц"] + "||" + cats["Википедия:Статьи для разделения"] +
@@ -332,7 +333,7 @@ class Program
         foreach (var p in pats.OrderByDescending(p => p.Value.Count)) {
             if (++c > 10) break;
             addition += "||{{u|" + p.Key + "}} (" + p.Value.Count + ")";
-            string usertalk = readpage("ut:" + p.Key);
+            string usertalk = rreadpage("ut:" + p.Key);
             string grade = c < 4 ? "I" : (c < 7 ? "II" : "III");
             if (!newfromabove.Contains(p.Key) || (newfromabove.Contains(p.Key) && usertalk.IndexOf("==") == -1))
                 save("ru", "ut:" + p.Key, usertalk + "\n\n==Орден заслуженному патрулирующему " + grade + " степени (" + nominative_month[lastmonth.Month] + " " + lastmonth.Year + ")==\n{{subst:u:Орденоносец/" +
@@ -347,7 +348,7 @@ class Program
                     pagebody, "орден за патрулирования в " + prepositional_month[lastmonth.Month] + " " + lastmonth.Year + " года");
             }
         }
-        string pats_order = readpage("ВП:Ордена/Заслуженному патрулирующему");
+        string pats_order = rreadpage("ВП:Ордена/Заслуженному патрулирующему");
         rsave("ВП:Ордена/Заслуженному патрулирующему", pats_order + addition);
     }
     static bool sameuser(string s1, string s2)
@@ -536,9 +537,9 @@ class Program
         }
         r.Close();
 
-        foreach (var s in readpage("u:BotDR/CU_total").Split('\n'))
+        foreach (var s in rreadpage("u:BotDR/CU_total").Split('\n'))
             if (s.Contains('=')) { var data = s.Split('='); statstable[data[0]]["checkuser"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
-        foreach (var s in readpage("u:BotDR/OS_total").Split('\n'))
+        foreach (var s in rreadpage("u:BotDR/OS_total").Split('\n'))
             if (s.Contains('=')) { var data = s.Split('='); statstable[data[0]]["suppress"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
 
         string result = "{{sticky header}}{{Самые активные участники}}{{shortcut|ВП:СД}}<center>\nСтатистика участников рувики по логируемым действиям за всё время.\n{|class=\"standard sortable ts-stickytableheader\"\n!Участник" +
@@ -648,7 +649,7 @@ class Program
                         string page = xr.GetAttribute("title"); int year; try { year = i(page.Substring(page.Length - 4)); } catch { continue; }
                         if (year >= 2019) {
                             string pagetext;
-                            try { pagetext = readpage(page); } catch { continue; }
+                            try { pagetext = rreadpage(page); } catch { continue; }
                             var results = summaryrgx.Matches(pagetext);
                             foreach (Match m in results)
                             {
@@ -663,9 +664,9 @@ class Program
                             }
                         }
                     }
-        foreach (var s in readpage("u:BotDR/CU_stats").Split('\n'))
+        foreach (var s in rreadpage("u:BotDR/CU_stats").Split('\n'))
             if (s.Contains('=')) { var data = s.Split('='); statstable[data[0]]["checkuser"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
-        foreach (var s in readpage("u:BotDR/OS_stats").Split('\n'))
+        foreach (var s in rreadpage("u:BotDR/OS_stats").Split('\n'))
             if (s.Contains('=')) { var data = s.Split('='); statstable[data[0]]["suppress"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
 
         string result = "<templatestyles src=\"Википедия:Администраторы/Активность/styles.css\"/>\n{{sticky header}}{{Самые активные участники}}{{списки администраторов}}{{shortcut|ВП:АДА}}<center>\nСтатистика " +
@@ -740,7 +741,7 @@ class Program
 
         if (globalusers_needs_flag.Count > 0)
         {
-            string zkatext = readpage("ВП:Запросы к администраторам");
+            string zkatext = rreadpage("ВП:Запросы к администраторам");
             var header = new Regex(@"(^\{[^\n]*\}\s*<[^>]*>\n)");
             string newmessage = "==Выдать апата глобальным правщикам==\nПеречисленные ниже участники занимаются переименованием файлов на Викискладе с заменой включений во всех разделах. В соответствии с [[ВП:ПАТ#ГЛОБ]] прошу рассмотреть их вклад и выдать им апата, чтобы такие правки не распатрулировали страницы.";
             foreach (var mover in globalusers_needs_flag)
@@ -785,7 +786,7 @@ class Program
                 foreach (var pageinfo in response.query.allpages) {
                     string pagetitle = pageinfo.title;
                     if (pagetitle.Contains("Избранные") || yearrgx.IsMatch(pagetitle) || pagetitle.IndexOf('/') == -1) {
-                        string pagetext = readpage(pagetitle);
+                        string pagetext = rreadpage(pagetitle);
                         var summaries = (pagetype == "Запросы к ботоводам" || pagetype == "Запросы к патрулирующим от автоподтверждённых участников" || pagetype == "Запросы к патрулирующим") ?
                             rdb_zkp_summary_rgx.Matches(pagetext) : pagetype == "Коллективные итоги на КУ/Архив" ? cheka_rgx.Matches(pagetext) : summary_rgx.Matches(pagetext);
                         foreach (Match summary in summaries) {
@@ -859,88 +860,76 @@ class Program
     static Dictionary<string, Dictionary<string, int>> creators = new Dictionary<string, Dictionary<string, int>>();
     static void page_creators()
     {
-        var falsebots = new Dictionary<string, string[]>() { { "ru", new string[] { "Alex Smotrov", "Wind", "Tutaishy" } } };
-        var resultpage = new Dictionary<string, string>() { { "ru", "ВП:Участники по числу созданных страниц" } };
-        var disambigcategory = new Dictionary<string, string>() { { "ru", "Страницы значений по алфавиту" } };
-        var headers = new Dictionary<string, string>() { { "ru", "{{Плавающая шапка таблицы}}{{Самые активные участники}}{{shortcut|ВП:УПЧС}}<center>Бот, генерирующий таблицу, работает так: берёт все страницы " +
-                "заданных [[ВП:Пространства имён|пространств имён]], включая редиректы, и для каждой смотрит имя первого правщика. Таким образом бот не засчитывает создание удалённых статей и статей, " +
-                "авторство в которых скрыто. Обновлено " + now.ToString("d.M.yyyy") + ".\n{|class=\"standard sortable ts-stickytableheader\"\n!№!!Участник!!Статьи!!Редиректы!!Дизамбиги!!Шаблоны!!Категории!!" +
-                "Файлы" } };
-        var limit = new Dictionary<string, int>() { { "ru", 100 } };
-        foreach (var lang in new string[] { "ru" }) {
-            creators.Clear();
-            Dictionary<string, Dictionary<string, int>> bestusers = new Dictionary<string, Dictionary<string, int>>(); HashSet<string> bots = new HashSet<string>(), disambs = new HashSet<string>();
-            connect = new MySqlConnection(creds[2].Replace("%project%", lang + "wiki")); connect.Open();
-            command = new MySqlCommand("select distinct cast(log_title as char) title from logging where log_type='rights' and log_params like '%bot%';", connect) { CommandTimeout = 9999 };
-            rdr = command.ExecuteReader();
-            while (rdr.Read()) {
-                string bot = rdr.GetString("title");
-                if (!falsebots[lang].Contains(bot) && !bots.Contains(bot))
-                    bots.Add(bot.Replace("_", " "));
-            }
-            rdr.Close(); connect.Close();
-            string cont = "", query = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=xml&list=categorymembers&cmtitle=category:" + disambigcategory[lang] + "&cmprop=ids&cmlimit=max";
-            while (cont != null) {
-                string apiout = (cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&cmcontinue=" + e(cont)).Result);
-                using (var r = new XmlTextReader(new StringReader(apiout))) {
-                    r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("cmcontinue");
-                    while (r.Read())
-                        if (r.Name == "cm")
-                            disambs.Add(r.GetAttribute("pageid"));
-                }
-            }
-            foreach (var ns in new string[] { "14", "10", "6", "0" }) {
-                cont = ""; query = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=allpages&aplimit=max&apfilterredir=nonredirects&apnamespace=" + ns;
-                while (cont != "-") {
-                    Root response = JsonConvert.DeserializeObject<Root>(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&apcontinue=" + e(cont)).Result);
-                    cont = response.@continue == null ? "-" : response.@continue.apcontinue;
-                    foreach (var pageinfo in response.query.allpages) {
-                        int id = pageinfo.pageid;
-                        if (ns != "0")
-                            get_page_creator(id, ns, lang);
-                        else if (disambs.Contains(id.ToString()))
-                            get_page_creator(id, "d", lang);
-                        else
-                            get_page_creator(id, "0", lang);
-                    }
-                }
-            }
-            cont = ""; query = "https://" + lang + ".wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=allpages&aplimit=max&apfilterredir=redirects&apnamespace=0";
+        Dictionary<string, Dictionary<string, int>> bestusers = new Dictionary<string, Dictionary<string, int>>(); HashSet<string> bots = new HashSet<string>(), disambs = new HashSet<string>();
+        connect = new MySqlConnection(creds[2].Replace("%project%", "ruwiki")); connect.Open();
+        command = new MySqlCommand("select distinct cast(log_title as char) title from logging where log_type='rights' and log_params like '%bot%';", connect) { CommandTimeout = 9999 };
+        rdr = command.ExecuteReader();
+        while (rdr.Read()) {
+            string bot = rdr.GetString("title");
+            if (!new string[] { "Alex Smotrov", "Wind", "Tutaishy" }.Contains(bot) && !bots.Contains(bot))
+                bots.Add(bot.Replace("_", " "));
+        }
+        rdr.Close(); connect.Close();
+        string cont = "", query = "https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=categorymembers&cmtitle=к:Страницы значений по алфавиту&cmprop=ids&cmlimit=max";
+        while (cont != null) {
+            string apiout = cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&cmcontinue=" + e(cont)).Result;
+            var r = new XmlTextReader(new StringReader(apiout));
+            r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("cmcontinue");
+            while (r.Read())
+                if (r.Name == "cm")
+                    disambs.Add(r.GetAttribute("pageid"));
+        }
+        foreach (var ns in new string[] { "14", "10", "6", "0", "828" }) {
+            cont = ""; query = "https://ru.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=allpages&aplimit=max&apfilterredir=nonredirects&apnamespace=" + ns;
             while (cont != "-") {
                 Root response = JsonConvert.DeserializeObject<Root>(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&apcontinue=" + e(cont)).Result);
                 cont = response.@continue == null ? "-" : response.@continue.apcontinue;
-                foreach (var pageinfo in response.query.allpages)
-                    get_page_creator(pageinfo.pageid, "r", lang);
+                foreach (var pageinfo in response.query.allpages) {
+                    int id = pageinfo.pageid;
+                    if (ns != "0")
+                        get_page_creator(id, ns);
+                    else if (disambs.Contains(id.ToString()))
+                        get_page_creator(id, "d");
+                    else
+                        get_page_creator(id, "0");
+                }
             }
-            foreach (var u in creators)
-                if (u.Value["0"] + u.Value["6"] + u.Value["10"] + u.Value["14"] + u.Value["r"] + u.Value["d"] >= limit[lang])
-                    bestusers.Add(u.Key, u.Value);
-            string result = headers[lang];
-            int c = 0;
-            foreach (var u in bestusers.OrderByDescending(u => u.Value["0"])) {
-                bool bot = bots.Contains(u.Key);
-                string color = bot ? "style=\"background-color:#ddf\"" : "";
-                string number = bot ? "" : (++c).ToString();
-                result += "\n|-" + color + "\n|" + number + "||{{u|" + (u.Key.Contains('=') ? "1=" + u.Key : u.Key) + "}}||" + u.Value["0"] + "||" + u.Value["r"] + "||" + u.Value["d"] + "||" +
-                    u.Value["10"] + "||" + u.Value["14"] + "||" + u.Value["6"];
-            }
-            save(lang, resultpage[lang], result + "\n|}", "");
         }
+        cont = ""; query = "https://ru.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&list=allpages&aplimit=max&apfilterredir=redirects&apnamespace=0";
+        while (cont != "-") {
+            Root response = JsonConvert.DeserializeObject<Root>(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&apcontinue=" + e(cont)).Result);
+            cont = response.@continue == null ? "-" : response.@continue.apcontinue;
+            foreach (var pageinfo in response.query.allpages)
+                get_page_creator(pageinfo.pageid, "r");
+        }
+        foreach (var u in creators)
+            if (u.Value["0"] + u.Value["6"] + u.Value["10"] + u.Value["14"] + u.Value["r"] + u.Value["d"] + u.Value["828"] >= 100)
+                bestusers.Add(u.Key, u.Value);
+        string result = "{{Плавающая шапка таблицы}}{{Самые активные участники}}{{shortcut|ВП:УПЧС}}<center>Бот, генерирующий таблицу, работает так: берёт все страницы заданных [[ВП:Пространства имён|пространств " +
+            "имён]], включая редиректы, и для каждой смотрит имя первого правщика. Таким образом бот не засчитывает создание удалённых статей и статей, авторство первой правки в которых скрыто.\n{|class=\"standard " +
+            "sortable ts-stickytableheader\"\n!№!!Участник!!Статьи!!Редиректы!!Дизамбиги!!Шаблоны!!Категории!!Файлы!!Модули"; int c = 0;
+        foreach (var u in bestusers.OrderByDescending(u => u.Value["0"])) {
+            bool bot = bots.Contains(u.Key);
+            string color = bot ? "style=\"background-color:#ddf\"" : "";
+            string number = bot ? "" : (++c).ToString();
+            result += "\n|-" + color + "\n|" + number + "||{{u|" + (u.Key.Contains('=') ? "1=" + u.Key : u.Key) + "}}||" + u.Value["0"] + "||" + u.Value["r"] + "||" + u.Value["d"] + "||" +
+                u.Value["10"] + "||" + u.Value["14"] + "||" + u.Value["6"] + "||" + u.Value["828"];
+        }
+        rsave("ВП:Участники по числу созданных страниц", result + "\n|}");
     }
-    static void get_page_creator(int id, string ns, string lang)
+    static void get_page_creator(int id, string ns)
     {
         try {
-            connect = new MySqlConnection(creds[2].Replace("%project%", lang + "wiki")); connect.Open();
+            connect = new MySqlConnection(creds[2].Replace("%project%", "ruwiki")); connect.Open();
             command = new MySqlCommand("SELECT cast(actor_name as char) user FROM revision JOIN actor ON rev_actor = actor_id where rev_page=" + id + " order by rev_timestamp asc limit 1;", connect);
             rdr = command.ExecuteReader();
             while (rdr.Read()) {
                 string user = rdr.GetString("user");
                 if (!creators.ContainsKey(user))
-                    creators.Add(user, new Dictionary<string, int>() { { "0", 0 }, { "6", 0 }, { "10", 0 }, { "14", 0 }, { "r", 0 }, { "d", 0 } });
+                    creators.Add(user, new Dictionary<string, int>() { { "0", 0 }, { "6", 0 }, { "10", 0 }, { "14", 0 }, { "r", 0 }, { "d", 0 }, { "828", 0 } });
                 creators[user][ns]++;
             }
-            rdr.Close();
-            connect.Close();
+            rdr.Close(); connect.Close();
         } catch { }
     }
     static void popular_userscripts()
@@ -1311,18 +1300,18 @@ class Program
             rsave("ВП:К созданию/Из шаблонов \"не переведено\"", result + "\n|}");
         }
     }
-    static bool isRedirect(string lang, string pagename)
+    static bool isntRedirectOrARedirectToSection(string lang, string pagename)
     {
         if (!redirs.ContainsKey(lang))
             redirs.Add(lang, new Dictionary<string, bool>());
         if (redirs[lang].ContainsKey(pagename))
             return redirs[lang][pagename];
-        string apiout = site.GetStringAsync("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=xml&prop=info&titles=" + e(pagename)).Result;
-        if (apiout.Contains("redirect=")) {
-            redirs[lang].Add(pagename, true); return true;
+        string apiout = site.GetStringAsync("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=xml&prop=info&titles=" + e(pagename)).Result; string content = readpage(lang, pagename);
+        if (apiout.Contains("redirect=") && !content.Contains('#')) {
+            redirs[lang].Add(pagename, false); return false;
         }
         else {
-            redirs[lang].Add(pagename, false); return false;
+            redirs[lang].Add(pagename, true); return true;
         }
     }
     static bool isDisambig(string lang, string pagename)
@@ -1360,18 +1349,17 @@ class Program
         try {
             var rr = new XmlTextReader(new StringReader(site.GetStringAsync("https://" + lang_from_template + ".wikipedia.org/w/api.php?action=query&format=xml&prop=langlinks&lllang=ru&titles=" + e(iw_pagename)).Result));
             while (rr.Read())
-                if (rr.Name == "ll") {
+                if (rr.Name == "ll" && rr.NodeType == XmlNodeType.Element) {
                     rr.Read(); string candidate = rr.Value;
-                    if (!isDisambig("ru", candidate) && !isRedirect("ru", candidate) && !onAfD(candidate) && candidate != page_for_processing) {
+                    if (!isDisambig("ru", candidate) && isntRedirectOrARedirectToSection("ru", candidate) && !onAfD(candidate) && candidate != page_for_processing) {
                         new_home_pagename = candidate; return true;
                     }
                 }
         }
-        catch { Console.WriteLine("error while lang=" + lang_from_template + " on page " + page_for_processing); }
-        return false;
+        catch { Console.WriteLine("error while lang=" + lang_from_template + " on page " + page_for_processing); } return false;
     }
     static void check_for_blockers_and_generate_new_text_and_comment(string page_for_processing, Match m) {
-        if (lang_from_template.Length > 1 && lang_from_template[1] != '=' && !incorrect_prefixes.IsMatch(lang_from_template) /*&& !isDisambig(lang_from_template, iw_pagename)*/ && !iw_pagename.Contains('#')) {
+        if (lang_from_template.Length > 1 && lang_from_template[1] != '=' && !incorrect_prefixes.IsMatch(lang_from_template) && !isDisambig(lang_from_template, iw_pagename) && !iw_pagename.Contains('#')) {
             if (CorrectLocalPageFound(page_for_processing)) {
                 string text_in_article_for_replacement = m.Groups[0].Value, newlink;
                 var replacement_rgx = new Regex(Regex.Escape(text_in_article_for_replacement));
@@ -1394,7 +1382,7 @@ class Program
     {
         if (page_for_processing.EndsWith("/doc"))
             return;
-        string processed_page_text; try { processed_page_text = readpage(page_for_processing); } catch { return; }
+        string processed_page_text; try { processed_page_text = rreadpage(page_for_processing); } catch { return; }
         newtext = processed_page_text; comment = "";
         foreach (Match m in iw5.Matches(processed_page_text))
         {
