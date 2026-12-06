@@ -43,14 +43,12 @@ class Program
     static void Main()
     {
         creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); site = login("ru", creds[0], creds[1], creds[3]); creds[2] = creds[2].Replace("Disabled", "none");
-        //extlinks_counter();
         try { pats_awarding(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { dm89_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { incorrect_redirects(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { likes_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { adminstats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { action_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
-        try { popular_userscripts(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { summary_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { apat_for_filemovers(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { popular_wd_items_without_ru(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
@@ -61,6 +59,7 @@ class Program
         try { page_creators(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { pageview_peaks(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { iw_replacer(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
+        try { extlinks_counter(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
     }
     static string readpage(string lang, string input) { return site.GetStringAsync("https://" + lang + ".wikipedia.org/wiki/" + e(input) + "?action=raw").Result; }
     static string rreadpage(string input) { return readpage("ru", input); }
@@ -849,13 +848,6 @@ class Program
             "Кандидаты"]) + "||" + cell(s.Value["Добротные статьи/К лишению статуса"]) + "||" + cell(s.Value["Избранные списки и порталы/Кандидаты"]) + "||" + cell(s.Value["Избранные списки и порталы/К лишению " +
             "статуса"]) + "||" + cell(s.Value["Запросы к ботоводам"]) + "||" + cell(s.Value["Форум/Архив/Технический"] + s.Value["Технические запросы"]) + "||" + cell(s.Value["Форум/Архив/Авторское право"]);
     }
-    static Regex is_rgx = new Regex(@"importscript\s*\(\s*['""]([^h/].*?)\s*['""]\s*\)", RegexOptions.IgnoreCase),
-    is2_rgx = new Regex(@"importscript\s*\(\s*['""]/wiki/(.*?)\s*['""]\s*\)", RegexOptions.IgnoreCase), multiline_comment = new Regex(@"/\*.*?\*/", RegexOptions.Singleline),
-    is_foreign_rgx = new Regex(@"importscript\s*\(\s*['""]([^h].*?)\s*['""]\s*,\s*['""]([^""']*)\s*['""]", RegexOptions.IgnoreCase),
-    is_ext_rgx = new Regex(@"importscript\s*\(\s*['""](https?:|)//([^.]*)\.([^.]*)\.org/wiki/(.*?\.js)", RegexOptions.IgnoreCase),
-    loader_rgx = new Regex(@"\.(load|getscript|using)\s*\(\s*['""]/w/index\.php\?title=(.*?\.js)", RegexOptions.IgnoreCase),
-    loader_foreign_rgx = new Regex(@"\.(load|getscript|using)\s*\(\s*['""](https?:|)//([^.]*)\.([^.]*)\.org/w/index\.php\?title=(.*?\.js)", RegexOptions.IgnoreCase),
-    loader_foreign2_rgx = new Regex(@"\.(load|getscript|using)\s*\(\s*['""](https?:|)//([^.]*)\.([^.]*)\.org/wiki/([^?]*)\?", RegexOptions.IgnoreCase);
     static HashSet<string> invoking_pages = new HashSet<string>(), script_users = new HashSet<string>(); static string debug_result = "<center>\n{|class=\"standard sortable\"\n!Страница вызова!!Скрипт", invoking_page;
     static Dictionary<string, bool> users_activity = new Dictionary<string, bool>(); static Dictionary<string, script_usages> scripts = new Dictionary<string, script_usages>(); static string script_user;
     static Dictionary<string, Dictionary<string, int>> creators = new Dictionary<string, Dictionary<string, int>>();
@@ -932,133 +924,6 @@ class Program
             }
             rdr.Close(); connect.Close();
         } catch { }
-    }
-    static void popular_userscripts()
-    {
-        var result = "[[К:Википедия:Статистика и прогнозы]]{{shortcut|ВП:СИС}}<center>Статистика собирается по незакомментированным включениям importScript/.load/.using/.getscript на скриптовых страницах " +
-            "участников рувики, а также их global.js-файлах на Мете. Отсортировано по числу активных участников - сделавших хоть одно действие за последний месяц. Показаны лишь скрипты, имеющие более " +
-            "одного включения. Статистику использования гаджетов см. [[Special:GadgetUsage|тут]]. Подробная разбивка скриптов по страницам - [[/details|тут]].\n{|class=\"standard sortable\"\n!Скрипт!!Активных!!Неактивных!!Всего";
-        foreach (string skin in new string[] { "common", "monobook", "vector", "cologneblue", "minerva", "timeless", "simple", "myskin", "modern" }) {
-            string offset = "", query = "https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=search&srsearch=" + skin + ".js&srnamespace=2&srlimit=max&srprop=";
-            while (offset != null) {
-                string apiout = (offset == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&sroffset=" + e(offset)).Result);
-                using (var r = new XmlTextReader(new StringReader(apiout))) {
-                    r.Read(); r.Read(); r.Read(); offset = r.GetAttribute("sroffset");
-                    while (r.Read())
-                        if (r.Name == "p" && r.GetAttribute("title").EndsWith(skin + ".js") && !invoking_pages.Contains(r.GetAttribute("title")))
-                            invoking_pages.Add(r.GetAttribute("title"));
-                }
-            }
-        }
-
-        foreach (var invoking_page in invoking_pages) {
-            script_user = invoking_page.Substring(invoking_page.IndexOf(':') + 1, invoking_page.IndexOf('/') - 1 - invoking_page.IndexOf(':')); Program.invoking_page = invoking_page;
-            analyze_invoking_js_file("https://ru.wikipedia.org/w/api.php?action=query&format=xml&prop=revisions&rvprop=content&rvlimit=1&titles=" + e(invoking_page));
-            if (!script_users.Contains(script_user))
-                script_users.Add(script_user);
-        }
-
-        foreach (var username in script_users) {
-            Program.script_user = username; invoking_page = "meta:" + username + "/global.js";
-            analyze_invoking_js_file("https://meta.wikimedia.org/w/api.php?action=query&format=xml&prop=revisions&rvprop=content&rvlimit=1&titles=user:" + e(username) + "/global.js");
-        }
-
-        foreach (var s in scripts.OrderByDescending(s => s.Value.active))
-            if ((s.Value.active + s.Value.inactive) > 1)
-                result += "\n|-\n|[[:" + s.Key + "]]||" + s.Value.active + "||" + s.Value.inactive + "||" + (s.Value.active + s.Value.inactive);
-        rsave("ВП:Самые используемые скрипты", result + "\n|}"); rsave("ВП:Самые используемые скрипты/details", debug_result + "\n|}");
-    }
-    static void analyze_invoking_js_file(string url)
-    {
-        string invoking_js_content = "";
-        using (var r = new XmlTextReader(new StringReader(site.GetStringAsync(url).Result)))
-            while (r.Read())
-                if (r.Name == "page" && r.GetAttribute("_idx") != "-1") { r.Read(); r.Read(); r.Read(); invoking_js_content = r.Value; break; }
-        try {
-            invoking_js_content = Uri.UnescapeDataString(multiline_comment.Replace(invoking_js_content, "").Replace("(\n", "(").Replace("{\n", "{"));
-            foreach (var s in invoking_js_content.Split('\n'))
-                if (s != "" && !s.TrimStart(new char[] { ' ', '\t' }).StartsWith("//")) {
-                    foreach (Match m in is_foreign_rgx.Matches(s))
-                        add_script(m.Groups[2].Value + ":" + m.Groups[1].Value);
-                    foreach (Match m in is_rgx.Matches(s))
-                        add_script(m.Groups[1].Value);
-                    foreach (Match m in is2_rgx.Matches(s))
-                        add_script(m.Groups[1].Value);
-                    foreach (Match m in is_ext_rgx.Matches(s))
-                        if (m.Groups[3].Value.EndsWith("edia"))
-                            add_script(m.Groups[2].Value + ":" + m.Groups[4].Value);
-                        else if (m.Groups[3].Value == "wikidata")
-                            add_script(m.Groups[3].Value + ":" + m.Groups[4].Value);
-                        else if (m.Groups[3].Value == "mediawiki")
-                            add_script("mw:" + m.Groups[4].Value);
-                        else
-                            add_script(m.Groups[2].Value + ":" + m.Groups[3].Value + ":" + m.Groups[4].Value);
-                    foreach (Match m in loader_rgx.Matches(s))
-                        add_script(m.Groups[2].Value);
-                    foreach (Match m in loader_foreign_rgx.Matches(s))
-                        if (m.Groups[4].Value.EndsWith("edia"))
-                            add_script(m.Groups[3].Value + ":" + m.Groups[5].Value);
-                        else if (m.Groups[4].Value == "wikidata")
-                            add_script(m.Groups[4].Value + ":" + m.Groups[5].Value);
-                        else if (m.Groups[4].Value == "mediawiki")
-                            add_script("mw:" + m.Groups[5].Value);
-                        else
-                            add_script(m.Groups[3].Value + ":" + m.Groups[4].Value + ":" + m.Groups[5].Value);
-                    foreach (Match m in loader_foreign2_rgx.Matches(s))
-                        if (m.Groups[4].Value.EndsWith("edia"))
-                            add_script(m.Groups[3].Value + ":" + m.Groups[5].Value);
-                        else if (m.Groups[4].Value == "wikidata")
-                            add_script(m.Groups[4].Value + ":" + m.Groups[5].Value);
-                        else if (m.Groups[4].Value == "mediawiki")
-                            add_script("mw:" + m.Groups[5].Value);
-                        else
-                            add_script(m.Groups[3].Value + ":" + m.Groups[4].Value + ":" + m.Groups[5].Value);
-                }
-        }
-        catch { }
-    }
-    static void add_script(string scriptname)
-    {
-        if (scriptname.StartsWith(":"))
-            scriptname = scriptname.Substring(1);
-        if (scriptname.StartsWith("ru:"))
-            scriptname = scriptname.Substring(3);
-        if (scriptname.IndexOf(":") > -1)
-            scriptname = scriptname.Substring(0, scriptname.IndexOf(":")).ToLower() + scriptname.Substring(scriptname.IndexOf(":"));
-        scriptname = scriptname.Replace("_", " ").Replace("у:", "user:").Replace("участник:", "user:").Replace("участница:", "user:").Replace("вп:", "project:")
-            .Replace("википедия:", "project:").Replace("вікіпедія:", "project:").Replace("користувач:", "user:").Replace("користувачка:", "user:");
-        if (scriptname.StartsWith("u:"))
-            scriptname = "user:" + scriptname.Substring(2);
-        debug_result += "\n|-\n|[[:" + invoking_page + "]]||[[:" + scriptname + "]]";
-        if (user_is_active() && scripts.ContainsKey(scriptname))
-            scripts[scriptname].active++;
-        else if (user_is_active() && !scripts.ContainsKey(scriptname))
-            scripts.Add(scriptname, new script_usages() { active = 1, inactive = 0 });
-        else if (!user_is_active() && scripts.ContainsKey(scriptname))
-            scripts[scriptname].inactive++;
-        else
-            scripts.Add(scriptname, new script_usages() { active = 0, inactive = 1 });
-    }
-    static bool user_is_active()
-    {
-        if (users_activity.ContainsKey(script_user))
-            return users_activity[script_user];
-        else {
-            DateTime edit_ts = new DateTime(), log_ts = new DateTime();
-            using (var r = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=usercontribs&uclimit=1&ucprop=timestamp&ucuser=" + e(script_user)).Result)))
-                while (r.Read())
-                    if (r.Name == "item") {
-                        string raw_ts = r.GetAttribute("timestamp"); edit_ts = new DateTime(i(raw_ts.Substring(0, 4)), i(raw_ts.Substring(5, 2)), i(raw_ts.Substring(8, 2)));
-                    }
-            using (var r = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=logevents&leprop=timestamp&lelimit=1&leuser=" + e(script_user)).Result)))
-                while (r.Read())
-                    if (r.Name == "item") {
-                        string raw_ts = r.GetAttribute("timestamp"); log_ts = new DateTime(i(raw_ts.Substring(0, 4)), i(raw_ts.Substring(5, 2)), i(raw_ts.Substring(8, 2)));
-                    }
-            if (edit_ts < now.AddMonths(-1) && log_ts < now.AddMonths(-1)) {
-                users_activity.Add(script_user, false); return false; }
-            else { users_activity.Add(script_user, true); return true; }
-        }
     }
     static void popular_wd_items_without_ru()
     {
@@ -1325,7 +1190,8 @@ class Program
                 var rr = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&prop=langlinks&lllang=" + lang + "&titles=category:" + cat).Result));
                 while (rr.Read())
                     if (rr.Name == "ll" && rr.NodeType == XmlNodeType.Element) {
-                        rr.Read(); disambs.Add(lang, new dis_data() { disambs = new Dictionary<string, bool>(), dis_cat_name = rr.Value });
+                        rr.Read(); if (rr.Value != null)
+                            disambs.Add(lang, new dis_data() { disambs = new Dictionary<string, bool>(), dis_cat_name = rr.Value });
                     }
             }
         if (!disambs.ContainsKey(lang)) {//ЕСЛИ В ИНОВИКИ ТАК И НЕ НАЙДЕНА КАТЕГОРИЯ ДИЗОВ
