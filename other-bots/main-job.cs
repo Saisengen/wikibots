@@ -41,14 +41,14 @@ class Program
     {
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true, UseCookies = true, CookieContainer = new CookieContainer() }); client.DefaultRequestHeaders.Add("User-Agent", ua);
         var result = client.GetAsync("https://" + lang + ".wikipedia.org/w/api.php?action=query&meta=tokens&type=login&format=xml").Result; var doc = new XmlDocument(); doc.LoadXml(result.Content
-            .ReadAsStringAsync().Result); var logintoken = doc.SelectSingleNode("//tokens/@logintoken").Value; result = client.PostAsync("https://" + lang + ".wikipedia.org/w/api.php", new
-                FormUrlEncodedContent(new Dictionary<string, string> { { "action", "login" }, { "lgname", login }, { "lgpassword", password }, { "lgtoken", logintoken }, { "format", "xml" } })).Result; return client;
+            .ReadAsStringAsync().Result); var logintoken = doc.SelectSingleNode("//tokens/@logintoken").Value; var result1 = client.PostAsync("https://" + lang + ".wikipedia.org/w/api.php", new
+                FormUrlEncodedContent(new Dictionary<string, string> { { "action", "login" }, { "lgname", login }, { "lgpassword", password }, { "lgtoken", logintoken }, { "format", "xml" } })).Result.Content.ReadAsStringAsync().Result; return client;
     }
     static void save(string lang, string title, string text, string comment) {
         var doc = new XmlDocument(); var result = site.GetAsync("https://" + lang + ".wikipedia.org/w/api.php?action=query&format=xml&meta=tokens&type=csrf").Result; if (!result.IsSuccessStatusCode) return;
-        doc.LoadXml(result.Content.ReadAsStringAsync().Result); var token = doc.SelectSingleNode("//tokens/@csrftoken").Value; result = site.PostAsync("https://" + lang + ".wikipedia.org/w/api.php",
+        doc.LoadXml(result.Content.ReadAsStringAsync().Result); var token = doc.SelectSingleNode("//tokens/@csrftoken").Value; var result1 = site.PostAsync("https://" + lang + ".wikipedia.org/w/api.php",
             new MultipartFormDataContent { { new StringContent("edit"), "action" }, { new StringContent(title), "title" }, { new StringContent(text), "text" }, { new StringContent("xml"), "format" },
-                { new StringContent(comment), "summary" }, { new StringContent(token), "token" }/*, { new StringContent("1"), "bot" }*/ }).Result;
+                { new StringContent(comment), "summary" }, { new StringContent(token), "token" }/*, { new StringContent("1"), "bot" }*/ }).Result.Content.ReadAsStringAsync().Result;
     }
     static void rsave(string title, string text) { save("ru", title, text, ""); }
     static void astro_update()
@@ -123,8 +123,8 @@ class Program
     static void cheka_update()
     {
         string cheka_current_text = readpage("ВП:Коллективные итоги на КУ"); var header_rgx = new Regex(@"== *\[\[:?([^=]*)\]\] *=="); int number_of_nominations = header_rgx.Matches(cheka_current_text).Count;
-        string excluded_pages = ""; string new_nominated = "";
-        var afd_template = new Regex(@"\{\{ *(КУ|К удалению|afdd?) *\| *([^}|]+) *[|}]", RegexOptions.IgnoreCase); var articles_for_skip = new Regex(@"(^[A-Z]{1,3} ?[\dА-Я]|\(число\))"); int limit = 60;
+        string excluded_pages = ""; string new_nominated = ""; string exclude_regex = readpage("ВП:Коллективные итоги на КУ/Пропускать");
+        var afd_template = new Regex(@"\{\{ *(КУ|К удалению|afdd?) *\| *([^}|]+) *[|}]", RegexOptions.IgnoreCase); var articles_for_skip = new Regex(exclude_regex.Trim()); int limit = 60;
         if (number_of_nominations <= limit - 5) {
             var nominated_before = new List<string>();
             foreach (Match h in header_rgx.Matches(cheka_current_text))
@@ -133,7 +133,7 @@ class Program
                 nominated_before.Add(h.Groups[1].Value);
             foreach (Match h in header_rgx.Matches(readpage("ВП:Коллективные итоги на КУ/Зависшее")))
                 nominated_before.Add(h.Groups[1].Value);
-            for (int months = 75; months > 0; months--) {
+            for (int months = 65; months > 0; months--) {
                 using (var r = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&list=categorymembers" +
             "&format=xml&cmtitle=К:Википедия:Месяцев просрочки на КУ:" + months + "&cmprop=title&cmlimit=max").Result)))
                     while (r.Read())
