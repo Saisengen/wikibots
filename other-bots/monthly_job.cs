@@ -43,12 +43,12 @@ class Program
     static void Main()
     {
         creds = new StreamReader((Environment.OSVersion.ToString().Contains("Windows") ? @"..\..\..\..\" : "") + "p").ReadToEnd().Split('\n'); site = login("ru", creds[0], creds[1], creds[3]); creds[2] = creds[2].Replace("Disabled", "none");
+        try { adminstats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
+        try { action_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { pats_awarding(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { dm89_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { incorrect_redirects(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { likes_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
-        try { adminstats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
-        try { action_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { summary_stats(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { apat_for_filemovers(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { popular_wd_items_without_ru(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
@@ -450,6 +450,7 @@ class Program
         rsave("ВП:Упоминание/Статистика лайков", result + "\n|}\n|}");
     }
     static Dictionary<string, Dictionary<string, int>> statstable = new Dictionary<string, Dictionary<string, int>>();
+    static Regex cu_os_stats_halfyear = new Regex("<!--halfyear:([^>]*)-->"); static Regex cu_os_stats_total = new Regex("<!--total:([^>]*)-->");
     static void initialize_action_stats(string user)
     {
         statstable.Add(user, new Dictionary<string, int>() { { "totalactions", 0}, { "delsum", 0 }, { "restoresum", 0 }, { "del_rev_log", 0 }, { "abusefilter", 0}, { "block", 0}, { "contentmodel", 0}, { "tag", 0},
@@ -537,10 +538,10 @@ class Program
         }
         r.Close();
 
-        foreach (var s in rreadpage("u:BotDR/CU_total").Split('\n'))
-            if (s.Contains('=')) { var data = s.Split('='); statstable[data[0]]["checkuser"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
-        foreach (var s in rreadpage("u:BotDR/OS_total").Split('\n'))
-            if (s.Contains('=')) { var data = s.Split('='); statstable[data[0]]["suppress"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
+        foreach (var s in cu_os_stats_total.Match(rreadpage("ВП:Проверка участников/Активность/Статистика")).Groups[1].Value.Split('|')) {
+            var data = s.Split('='); statstable[data[0]]["checkuser"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
+        foreach (var s in cu_os_stats_total.Match(rreadpage("ВП:Ревизоры/Статистика")).Groups[1].Value.Split('|')) {
+            var data = s.Split('='); statstable[data[0]]["suppress"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
 
         string result = "{{sticky header}}{{Самые активные участники}}{{shortcut|ВП:СД}}<center>\nСтатистика участников рувики по логируемым действиям за всё время.\n{|class=\"standard sortable ts-stickytableheader\"\n!Участник" +
             "!!{{abbr|Σ|все действия|0}}!!{{abbr|✔|патрулирование, включая старое|0}}!!{{abbr|🚫✔|распатрулирование|0}}!!{{abbr|<big>⇨</big>|переименования|0}}!!{{abbr|🖼️|загрузка файлов|0}}!!{{abbr|<big>🗑</big>|" +
@@ -664,10 +665,10 @@ class Program
                             }
                         }
                     }
-        foreach (var s in rreadpage("u:BotDR/CU_stats").Split('\n'))
-            if (s.Contains('=')) { var data = s.Split('='); statstable[data[0]]["checkuser"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
-        foreach (var s in rreadpage("u:BotDR/OS_stats").Split('\n'))
-            if (s.Contains('=')) { var data = s.Split('='); statstable[data[0]]["suppress"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
+        foreach (var s in cu_os_stats_halfyear.Match(rreadpage("ВП:Проверка участников/Активность/Статистика")).Groups[1].Value.Split('|')) {
+            var data = s.Split('='); statstable[data[0]]["checkuser"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
+        foreach (var s in cu_os_stats_halfyear.Match(rreadpage("ВП:Ревизоры/Статистика")).Groups[1].Value.Split('|')) {
+            var data = s.Split('='); statstable[data[0]]["suppress"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
 
         string result = "<templatestyles src=\"Википедия:Администраторы/Активность/styles.css\"/>\n{{sticky header}}{{Самые активные участники}}{{списки администраторов}}{{shortcut|ВП:АДА}}<center>\nСтатистика " +
             "активности администраторов и подводящих итоги Русской Википедии за период с 1 " + genitive_month[sixmonths_earlier.Month] + " " + sixmonths_earlier.Year + " по 1 " + genitive_month[now.Month] + " " +
