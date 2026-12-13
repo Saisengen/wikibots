@@ -1,17 +1,17 @@
 - name: daily
-  command: mono /data/project/mbh/bots/everyday_job.exe
+  command: mono /data/project/mbh/daily.exe
   image: tf-mono68
-  schedule: "3 0 * * *"
+  schedule: "5 0 * * *"
   emails: onfailure
 
 - name: monthly
-  command: mono /data/project/mbh/bots/monthly_job.exe
+  command: mono /data/project/mbh/monthly.exe
   image: tf-mono68
   schedule: "5 0 1 * *"
   emails: onfailure
 
 - name: file-renaming
-  command: mono /data/project/mbh/bots/file-renaming.exe
+  command: mono /data/project/mbh/file-renaming.exe
   image: tf-mono68
   emails: none
   continuous: true
