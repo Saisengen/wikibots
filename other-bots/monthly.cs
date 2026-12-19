@@ -62,7 +62,7 @@ class Program
         try { extlinks_counter(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
     }
     static string readpage(string lang, string input) { return site.GetStringAsync("https://" + lang + ".wikipedia.org/wiki/" + e(input) + "?action=raw").Result; }
-    static string rreadpage(string input) { return readpage("ru", input); }
+    static string readpage(string input) { return readpage("ru", input); }
     static HttpClient login(string lang, string login, string password, string ua)
     {
         var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = true, UseCookies = true, CookieContainer = new CookieContainer() }); client.DefaultRequestHeaders.Add("User-Agent", ua);
@@ -77,7 +77,7 @@ class Program
             new MultipartFormDataContent { { new StringContent("edit"), "action" }, { new StringContent(title), "title" }, { new StringContent(text), "text" }, { new StringContent("xml"), "format" },
                 { new StringContent(comment), "summary" }, { new StringContent(token), "token" }/*, { new StringContent("1"), "bot" }*/ }).Result;
     }
-    static void rsave(string title, string text) { save("ru", title, text, ""); } static string e(string input) { return Uri.EscapeDataString(input); } static int i(Object input) { return Convert.ToInt32(input); }
+    static void save(string title, string text) { save("ru", title, text, ""); } static string e(string input) { return Uri.EscapeDataString(input); } static int i(Object input) { return Convert.ToInt32(input); }
     static string escape_comment(string comment)
 
     {
@@ -127,7 +127,7 @@ class Program
                 break;
             else
                 result += "\n|-\n|" + ++counter + "||" + l.Value + "||" + l.Key;
-        rsave("ВП:Внешние ссылки/Статистика", result + "\n|}");
+        save("ВП:Внешние ссылки/Статистика", result + "\n|}");
     }
     static void process_pageviews(string mode, string reqstr_period)
     {
@@ -191,7 +191,7 @@ class Program
                     } catch { }
                 }
         }
-        rsave("u:MBH/Переименованные категории с недоперенесёнными страницами/За всё время", result += "\n|}");
+        save("u:MBH/Переименованные категории с недоперенесёнными страницами/За всё время", result += "\n|}");
 
         result = "{{Плавающая шапка таблицы}}<center>\n{|class=\"standard sortable ts-stickytableheader\"\n!Таймстамп!!Имя (страниц в категории)!!Юзер!!Коммент";
         cont = ""; query = "https://ru.wikipedia.org/w/api.php?action=query&list=logevents&format=xml&leprop=title|user|timestamp|comment|details&leaction=delete/delete&lenamespace=14&lelimit=max";
@@ -215,12 +215,12 @@ class Program
                     } catch { }
                 }
         }
-        rsave("u:MBH/Удалённые категории со страницами/За всё время", result += "\n|}");
+        save("u:MBH/Удалённые категории со страницами/За всё время", result += "\n|}");
     }
     static bool legit_link_found; static string orphan_article;
     static void removing_orphan_article_tag()
     {
-        var nonlegit_link_pages = new List<string>();
+        var pages_creating_invalid_links = new List<string>(); var invalid_pages_rgx = new Regex(@"^(\d{4} год|Список умерших в \d|\d{1,2} (января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря))");
         foreach (string templatename in "Координационный список|Неоднозначность|Навигация для года|Шапка календарной даты|Навигация по году|Годы в кино|Годы в телевидении".Split('|')) {
             string apiout, cont = "", query = "https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=embeddedin&eilimit=max&eititle=Ш:" + templatename;
             while (cont != null) {
@@ -228,8 +228,8 @@ class Program
                 using (var r = new XmlTextReader(new StringReader(apiout))) {
                     r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("eicontinue");
                     while (r.Read())
-                        if (r.Name == "ei" && !nonlegit_link_pages.Contains(r.GetAttribute("title")))
-                            nonlegit_link_pages.Add(r.GetAttribute("title"));
+                        if (r.Name == "ei" && !pages_creating_invalid_links.Contains(r.GetAttribute("title")))
+                            pages_creating_invalid_links.Add(r.GetAttribute("title"));
                 }
             }
         }
@@ -245,7 +245,7 @@ class Program
                         using (var r2 = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=backlinks&blfilterredir=nonredirects" +
                                 "&bllimit=max&bltitle=" + e(orphan_article)).Result)))
                             while (r2.Read())
-                                if (r2.Name == "bl" && r2.GetAttribute("ns") == "0" && !nonlegit_link_pages.Contains(r2.GetAttribute("title"))) {
+                                if (r2.Name == "bl" && r2.GetAttribute("ns") == "0" && !pages_creating_invalid_links.Contains(r2.GetAttribute("title")) && !invalid_pages_rgx.IsMatch(r2.GetAttribute("title"))) {
                                     remove_template_from_non_orphan_page(); break;
                                 }
                         if (!legit_link_found)
@@ -257,7 +257,7 @@ class Program
                                         using (var r4 = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=backlinks&blfilterredir=redirects" +
                                 "&bllimit=max&bltitle=" + e(linked_redirect)).Result)))
                                             while (r4.Read())
-                                                if (r4.Name == "bl" && r4.GetAttribute("ns") == "0" && !nonlegit_link_pages.Contains(r4.GetAttribute("title"))) {
+                                                if (r4.Name == "bl" && r4.GetAttribute("ns") == "0" && !pages_creating_invalid_links.Contains(r4.GetAttribute("title"))) {
                                                     remove_template_from_non_orphan_page(); break;
                                                 }
                                     }
@@ -268,7 +268,7 @@ class Program
     static void remove_template_from_non_orphan_page()
     {
         try {
-            string pagetext = rreadpage(orphan_article);
+            string pagetext = readpage(orphan_article);
             save("ru", orphan_article, pagetext.Replace("{{изолированная статья|", "{{subst:ET|").Replace("{{Изолированная статья|", "{{subst:ET|"), "удаление неактуального шаблона изолированной статьи");
             legit_link_found = true;
         } catch { }
@@ -285,16 +285,16 @@ class Program
                 if (rdr.NodeType == XmlNodeType.Element && rdr.Name == "categoryinfo")
                     cats[cat] = i(rdr.GetAttribute("pages"));
         }
-        string vus_text = rreadpage("Википедия:К восстановлению");
+        string vus_text = readpage("Википедия:К восстановлению");
         var non_summaried_vus = new Regex(@"[^>]\[\[([^\]]*)\]\][^<]");
 
-        string stat_text = rreadpage("ВП:Статистика/Завалы");
+        string stat_text = readpage("ВП:Статистика/Завалы");
         string result = "\n|-\n|{{subst:#time:j.m.Y}}||" + cats["Википедия:Статьи для срочного улучшения"] + "||" + cats["Википедия:Незакрытые обсуждения статей для улучшения"] + "||" + cats["Википедия:" +
             "Кандидаты на удаление"] + "||" + cats["Википедия:Незакрытые обсуждения удаления страниц"] + "||" + cats["Википедия:Статьи для переименования"] + "||" + cats["Википедия:Незакрытые обсуждения " +
             "переименования страниц"] + "||" + cats["Википедия:Кандидаты на объединение"] + "||" + cats["Википедия:Незакрытые обсуждения объединения страниц"] + "||" + cats["Википедия:Статьи для разделения"] +
             "||" + cats["Википедия:Незакрытые обсуждения разделения страниц"] + "||" + non_summaried_vus.Matches(vus_text).Count + "||" + cats["Википедия:" + "Незакрытые обсуждения восстановления страниц"] +
             "||" + cats["Инкубатор:Все статьи"] + "||" + cats["Инкубатор:Запросы помощи/проверки"] + "||" + cats["Википедия:Статьи со спам-ссылками"];
-        rsave("ВП:Статистика/Завалы", stat_text + result);
+        save("ВП:Статистика/Завалы", stat_text + result);
     }
     static void pats_awarding()
     {
@@ -333,7 +333,7 @@ class Program
         foreach (var p in pats.OrderByDescending(p => p.Value.Count)) {
             if (++c > 10) break;
             addition += "||{{u|" + p.Key + "}} (" + p.Value.Count + ")";
-            string usertalk = rreadpage("ut:" + p.Key);
+            string usertalk = readpage("ut:" + p.Key);
             string grade = c < 4 ? "I" : (c < 7 ? "II" : "III");
             if (!newfromabove.Contains(p.Key) || (newfromabove.Contains(p.Key) && usertalk.IndexOf("==") == -1))
                 save("ru", "ut:" + p.Key, usertalk + "\n\n==Орден заслуженному патрулирующему " + grade + " степени (" + nominative_month[lastmonth.Month] + " " + lastmonth.Year + ")==\n{{subst:u:Орденоносец/" +
@@ -348,8 +348,8 @@ class Program
                     pagebody, "орден за патрулирования в " + prepositional_month[lastmonth.Month] + " " + lastmonth.Year + " года");
             }
         }
-        string pats_order = rreadpage("ВП:Ордена/Заслуженному патрулирующему");
-        rsave("ВП:Ордена/Заслуженному патрулирующему", pats_order + addition);
+        string pats_order = readpage("ВП:Ордена/Заслуженному патрулирующему");
+        save("ВП:Ордена/Заслуженному патрулирующему", pats_order + addition);
     }
     static bool sameuser(string s1, string s2)
     {
@@ -399,7 +399,7 @@ class Program
         }
         var result = "<center>\n{| class=\"standard sortable\"\n|-\n!Откуда!!Куда";
         foreach (var r in redirs) { result += "\n|-\n|[[:" + r.Value.src_title + "]]||[[:" + r.Value.dest_title + "]]"; }//var w = new StreamWriter("incorr.redir.txt"); w.Write(result + "\n|}"); w.Close();
-        rsave("u:MBH/incorrect redirects", result + "\n|}");
+        save("u:MBH/incorrect redirects", result + "\n|}");
     }
     static void likes_stats()
     {
@@ -447,7 +447,7 @@ class Program
             if (++c <= num_of_rows_in_output_table)
                 result += "\n|-\n|[[u:" + p.Key + "]]||" + p.Value;
             else break;
-        rsave("ВП:Упоминание/Статистика лайков", result + "\n|}\n|}");
+        save("ВП:Упоминание/Статистика лайков", result + "\n|}\n|}");
     }
     static Dictionary<string, Dictionary<string, int>> statstable = new Dictionary<string, Dictionary<string, int>>();
     static Regex cu_os_stats_halfyear = new Regex("<!--halfyear:([^>]*)-->"); static Regex cu_os_stats_total = new Regex("<!--total:([^>]*)-->");
@@ -538,9 +538,9 @@ class Program
         }
         r.Close();
 
-        foreach (var s in cu_os_stats_total.Match(rreadpage("ВП:Проверка участников/Активность/Статистика")).Groups[1].Value.Split('|')) {
+        foreach (var s in cu_os_stats_total.Match(readpage("ВП:Проверка участников/Активность/Статистика")).Groups[1].Value.Split('|')) {
             var data = s.Split('='); statstable[data[0]]["checkuser"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
-        foreach (var s in cu_os_stats_total.Match(rreadpage("ВП:Ревизоры/Статистика")).Groups[1].Value.Split('|')) {
+        foreach (var s in cu_os_stats_total.Match(readpage("ВП:Ревизоры/Статистика")).Groups[1].Value.Split('|')) {
             var data = s.Split('='); statstable[data[0]]["suppress"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
 
         string result = "{{sticky header}}{{Самые активные участники}}{{shortcut|ВП:СД}}<center>\nСтатистика участников рувики по логируемым действиям за всё время.\n{|class=\"standard sortable ts-stickytableheader\"\n!Участник" +
@@ -559,7 +559,7 @@ class Program
                 u.Value["mediawiki"] + u.Value["tag"]) + "||" + cell(u.Value["abusefilter"]) + "||" + cell(u.Value["renameuser"]) + "||" + cell(u.Value["import"]) + "||" + cell(u.Value["massmessage"]) + "||" +
                 cell(u.Value["checkuser"]);
         }
-        rsave("ВП:Статистика действий", result + "\n|}");
+        save("ВП:Статистика действий", result + "\n|}");
     }
     static void adminstats()
     {
@@ -650,7 +650,7 @@ class Program
                         string page = xr.GetAttribute("title"); int year; try { year = i(page.Substring(page.Length - 4)); } catch { continue; }
                         if (year >= 2019) {
                             string pagetext;
-                            try { pagetext = rreadpage(page); } catch { continue; }
+                            try { pagetext = readpage(page); } catch { continue; }
                             var results = summaryrgx.Matches(pagetext);
                             foreach (Match m in results)
                             {
@@ -665,9 +665,9 @@ class Program
                             }
                         }
                     }
-        foreach (var s in cu_os_stats_halfyear.Match(rreadpage("ВП:Проверка участников/Активность/Статистика")).Groups[1].Value.Split('|')) {
+        foreach (var s in cu_os_stats_halfyear.Match(readpage("ВП:Проверка участников/Активность/Статистика")).Groups[1].Value.Split('|')) {
             var data = s.Split('='); statstable[data[0]]["checkuser"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
-        foreach (var s in cu_os_stats_halfyear.Match(rreadpage("ВП:Ревизоры/Статистика")).Groups[1].Value.Split('|')) {
+        foreach (var s in cu_os_stats_halfyear.Match(readpage("ВП:Ревизоры/Статистика")).Groups[1].Value.Split('|')) {
             var data = s.Split('='); statstable[data[0]]["suppress"] += i(data[1]); statstable[data[0]]["totalactions"] += i(data[1]); }
 
         string result = "<templatestyles src=\"Википедия:Администраторы/Активность/styles.css\"/>\n{{sticky header}}{{Самые активные участники}}{{списки администраторов}}{{shortcut|ВП:АДА}}<center>\nСтатистика " +
@@ -700,7 +700,7 @@ class Program
                 cell(u.Value["block"] + u.Value["gblblock"]) + "||" + cell(u.Value["protect"]) + "||" + cell(u.Value["stable"]) + "||" + cell(u.Value["rights"]) + "||" + cell(u.Value["managetags"] +
                 u.Value["contentmodel"] + u.Value["mediawiki"] + u.Value["tag"]) + "||" + cell(u.Value["abusefilter"]) + "||" + cell(u.Value["checkuser"]) + "||" + cell(u.Value["renameuser"]);
         }
-        rsave("ВП:Администраторы/Активность", result + "\n|}");
+        save("ВП:Администраторы/Активность", result + "\n|}");
     }
     static void apat_for_filemovers()
     {
@@ -742,16 +742,16 @@ class Program
 
         if (globalusers_needs_flag.Count > 0)
         {
-            string zkatext = rreadpage("ВП:Запросы к администраторам");
+            string zkatext = readpage("ВП:Запросы к администраторам");
             var header = new Regex(@"(^\{[^\n]*\}\s*<[^>]*>\n)");
             string newmessage = "==Выдать апата глобальным правщикам==\nПеречисленные ниже участники занимаются переименованием файлов на Викискладе с заменой включений во всех разделах. В соответствии с [[ВП:ПАТ#ГЛОБ]] прошу рассмотреть их вклад и выдать им апата, чтобы такие правки не распатрулировали страницы.";
             foreach (var mover in globalusers_needs_flag)
                 newmessage += "\n* [[special:contribs/" + mover + "|" + mover + "]]";
             newmessage += "\n~~~~\n\n";
             if (header.IsMatch(zkatext))
-                rsave("ВП:Запросы к администраторам", header.Replace(zkatext, "$1" + "\n\n" + newmessage));
+                save("ВП:Запросы к администраторам", header.Replace(zkatext, "$1" + "\n\n" + newmessage));
             else
-                rsave("ВП:Запросы к администраторам", newmessage + zkatext);
+                save("ВП:Запросы к администраторам", newmessage + zkatext);
         }
     }
     static string summstats_result, ss_user, common_resulttext = "{{самые активные участники}}{{Плавающая шапка таблицы}}{{shortcut|ВП:ИТОГИ}}<center>\nСтатистика по числу итогов, подведённых %type%. " +
@@ -787,7 +787,7 @@ class Program
                 foreach (var pageinfo in response.query.allpages) {
                     string pagetitle = pageinfo.title;
                     if (pagetitle.Contains("Избранные") || yearrgx.IsMatch(pagetitle) || pagetitle.IndexOf('/') == -1) {
-                        string pagetext = rreadpage(pagetitle);
+                        string pagetext = readpage(pagetitle);
                         var summaries = (pagetype == "Запросы к ботоводам" || pagetype == "Запросы к патрулирующим от автоподтверждённых участников" || pagetype == "Запросы к патрулирующим") ?
                             rdb_zkp_summary_rgx.Matches(pagetext) : pagetype == "Коллективные итоги на КУ/Архив" ? cheka_rgx.Matches(pagetext) : summary_rgx.Matches(pagetext);
                         foreach (Match summary in summaries) {
@@ -812,17 +812,17 @@ class Program
                 break;
             writerow_summstats(s);
         }
-        rsave("ВП:Статистика итогов/За всё время", summstats_result + "\n|}");
+        save("ВП:Статистика итогов/За всё время", summstats_result + "\n|}");
 
         ss_position_number = 0; summstats_result = common_resulttext.Replace("%type%", "за последние 12 месяцев");
         foreach (var s in stats["year"].OrderByDescending(s => s.Value["sum"] - s.Value["К улучшению"] - s.Value["Запросы к патрулирующим от автоподтверждённых участников"] - s.Value["Запросы к патрулирующим"]))
             writerow_summstats(s);
-        rsave("ВП:Статистика итогов/За год", summstats_result + "\n|}");
+        save("ВП:Статистика итогов/За год", summstats_result + "\n|}");
 
         ss_position_number = 0; summstats_result = common_resulttext.Replace("%type%", "в " + prepositional_month[lastmonthdate.Month] + " " + lastmonthdate.Year + " года");
         foreach (var s in stats["month"].OrderByDescending(s => s.Value["sum"] - s.Value["К улучшению"] - s.Value["Запросы к патрулирующим от автоподтверждённых участников"] - s.Value["Запросы к патрулирующим"]))
             writerow_summstats(s);
-        rsave("ВП:Статистика итогов", summstats_result + "\n|}");
+        save("ВП:Статистика итогов", summstats_result + "\n|}");
     }
     static void initialize_summstats(string type, string pagetype)
     {
@@ -909,7 +909,7 @@ class Program
             result += "\n|-" + color + "\n|" + number + "||{{u|" + (u.Key.Contains('=') ? "1=" + u.Key : u.Key) + "}}||" + u.Value["0"] + "||" + u.Value["r"] + "||" + u.Value["d"] + "||" +
                 u.Value["10"] + "||" + u.Value["14"] + "||" + u.Value["6"] + "||" + u.Value["828"];
         }
-        rsave("ВП:Участники по числу созданных страниц", result + "\n|}");
+        save("ВП:Участники по числу созданных страниц", result + "\n|}");
     }
     static void get_page_creator(int id, string ns)
     {
@@ -953,7 +953,7 @@ class Program
             }
             r.Close();
         }
-        rsave("ВП:К созданию/Статьи с наибольшим числом интервик без русской", result + "\n|}{{Проект:Словники/Шаблон:Списки недостающих статей}}[[Категория:Википедия:Статьи без русских интервик]]");
+        save("ВП:К созданию/Статьи с наибольшим числом интервик без русской", result + "\n|}{{Проект:Словники/Шаблон:Списки недостающих статей}}[[Категория:Википедия:Статьи без русских интервик]]");
     }
     static void most_active_users()
     {
@@ -1130,7 +1130,7 @@ class Program
                 result += "|}\n";
             }
         }
-        rsave("ВП:Список наблюдения/Самые отслеживаемые", result);
+        save("ВП:Список наблюдения/Самые отслеживаемые", result);
     }
     class dis_data { public Dictionary<string, bool> disambs; public string dis_cat_name; }
     static string lang_from_template, home_pagename, iw_pagename, new_home_pagename, visible_text, comment, newtext,
@@ -1163,7 +1163,7 @@ class Program
                 else
                     result += "\n|-\n|" + article_data.Key + "||" + article_data.Value;
             }
-            rsave("ВП:К созданию/Из шаблонов \"не переведено\"", result + "\n|}");
+            save("ВП:К созданию/Из шаблонов \"не переведено\"", result + "\n|}");
         }
     }
     static bool IsNotARedirectOrIsARedirectToSection(string lang, string pagename)
@@ -1253,7 +1253,7 @@ class Program
     {
         if (page_for_processing.EndsWith("/doc"))
             return;
-        string processed_page_text; try { processed_page_text = rreadpage(page_for_processing); } catch { return; }
+        string processed_page_text; try { processed_page_text = readpage(page_for_processing); } catch { return; }
         newtext = processed_page_text; comment = "";
         foreach (Match m in iw5.Matches(processed_page_text))
         {
