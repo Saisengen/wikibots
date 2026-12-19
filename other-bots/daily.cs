@@ -57,8 +57,7 @@ class Program
         var requests = new Dictionary<string, string> { { "stars-by-cluster", "Википедия:Автоматически формируемые списки звёзд по скоплениям" }, { "exoplanets-by-constellation", "Википедия:Автоматически " +
                 "формируемые списки экзопланет по созвездиям" }, { "exoplanetary-systems", "Википедия:Автоматически формируемые шаблоны экзопланетных систем" }, { "astrocatalogs", "Википедия:Автоматически " +
                 "формируемые шаблоны по астрокаталогам" }, { "stars-by-constellation", "Навигационные шаблоны:Звёзды по созвездиям" } };
-        foreach (var rq in requests.Keys)
-        {
+        foreach (var rq in requests.Keys) {
             var query = new StreamReader(site.GetStreamAsync(github_base_url + rq + ".rq").Result).ReadToEnd().Replace("{", "{{").Replace("}", "}}").Replace("{{0}}", "{0}"); var pages = new List<string>();
             var r = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=categorymembers&cmprop=title&cmlimit=max&cmtitle=К:" + requests[rq]).Result));
             while (r.Read())
@@ -178,25 +177,18 @@ class Program
         }
         catch { return "error"; }
     }
-    static string file_exclusion_query;
-    static void exclude_deleted_files()
-    {
-        file_exclusion_query = "https://{domain}.org/w/api.php?action=query&format=xml&list=logevents&leprop=title|user|comment&leaction=delete/delete&lenamespace=6&lelimit=max&leend=" + now.AddDays(-1)
-            .ToString("yyyy-MM-ddTHH:mm:ss"); deleted_files_ru(); deleted_files_commons();
-    }
     static void delete_transclusion(pair dp, bool isCommons)
     {
-        string initial_text = site.GetStringAsync("https://ru.wikipedia.org/wiki/" + e(dp.page) + "?action=raw").Result; string new_page_text = initial_text;
-        string filename = dp.file[4] == ':' ? dp.file.Substring(5) : dp.file; string rgxtext = Regex.Escape(filename).Replace(" ", "[ _]+"); rgxtext = "(" + rgxtext + "|" + e(filename) + ")";
-        var r1 = new Regex(@" *\[\[\s*(file|image|файл|изображение):\s*" + rgxtext + @"[^[\]]*\]\]", RegexOptions.IgnoreCase);
-        var r2 = new Regex(@" *\[\[\s*(file|image|файл|изображение):\s*" + rgxtext + @"[^[]*(\[\[[^\[\]]*\]\][^[\]]*)*\]\]", RegexOptions.IgnoreCase);
+        string initial_text = readpage(dp.page); string new_page_text = initial_text; string filename = dp.file[4] == ':' ? dp.file.Substring(5) : dp.file;
+        string rgxtext = Regex.Escape(filename).Replace(@"\ ", "[ _]+"); rgxtext = "(" + rgxtext + "|" + e(filename) + ")";
+        var r2 = new Regex(@" *\[\[\s*(file|image|файл|изображение):\s*" + rgxtext + @"\s*(?:\|(?:[^[\]]+|\[\[[^[\]]*\]\]|\[[^[\]]*\])*)?\]\]", RegexOptions.IgnoreCase);
         var r3 = new Regex(@" *<\s*gallery[^>]*>\s*(file|image|файл|изображение):\s*" + rgxtext + @"[^\n]*<\s*/gallery\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         var r4 = new Regex(@" *(<\s*gallery[^>]*>.*)(file|image|файл|изображение):\s*" + rgxtext + @"[^\n]*", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         var r5 = new Regex(@" *(<\s*gallery[^>]*>.*)" + rgxtext + @"[^\n]*", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         var r6 = new Regex(@" *<\s*gallery[^>]*>\s*<\s*/gallery\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         var r7 = new Regex(@" *\{\{\s*(flagicon image|audio)[^|}]*\|\s*" + rgxtext + @"[^}]*\}\}");
         var r8 = new Regex(@" *([=|]\s*)(file|image|файл|изображение):\s*" + rgxtext, RegexOptions.IgnoreCase);
-        var r9 = new Regex(@" *([=|]\s*)" + rgxtext, RegexOptions.IgnoreCase); new_page_text = r1.Replace(new_page_text, "");
+        var r9 = new Regex(@" *([=|]\s*)" + rgxtext, RegexOptions.IgnoreCase);
         new_page_text = r2.Replace(new_page_text, ""); new_page_text = r3.Replace(new_page_text, ""); new_page_text = r4.Replace(new_page_text, "$1"); new_page_text = r5.Replace(new_page_text, "$1");
         new_page_text = r6.Replace(new_page_text, ""); new_page_text = r7.Replace(new_page_text, ""); new_page_text = r8.Replace(new_page_text, "$1"); new_page_text = r9.Replace(new_page_text, "$1");
         if (new_page_text != initial_text)
@@ -204,7 +196,7 @@ class Program
                 string comment = "[[file:" + filename + "]] удалён [[user:" + dp.deletion_data.deleter + "]] по причине " + dp.deletion_data.comment;
                 save("ru", dp.page, new_page_text, isCommons ? comment.Replace("[[", "[[c:") : comment);
                 if (dp.page.StartsWith("Шаблон:")) {
-                    string logpage_text = site.GetStringAsync("https://ru.wikipedia.org/wiki/u:MBH/Шаблоны с удалёнными файлами?action=raw").Result;
+                    string logpage_text = readpage("u:MBH/Шаблоны с удалёнными файлами");
                     rsave("u:MBH/Шаблоны с удалёнными файлами", logpage_text + "\n* [[" + dp.page + "]]");
                 }
             } catch (Exception e) { Console.WriteLine(e.ToString()); }
@@ -230,25 +222,27 @@ class Program
     }
     static void deleted_files_commons()
     {
-        var deletedfiles = new Dictionary<string, logrecord>(); string cont = "", query = file_exclusion_query.Replace("{domain}", "commons.wikimedia");
+        var deletedfiles = new Dictionary<string, logrecord>(); string cont = "", query = "https://commons.wikimedia.org/w/api.php?action=query&format=xml&list=logevents&leprop=title|user|comment&leaction=" +
+            "delete/delete&lenamespace=6&lelimit=max&leend=" + now.AddDays(-1).ToString("yyyy-MM-ddTHH:mm:ss");
         var invalid_reasons_for_deletion = new Regex("temporary|maintenance|old revision|redirect", RegexOptions.IgnoreCase);
-        while (cont != null)
-            using (var r = new XmlTextReader(new StringReader(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&lecontinue=" + cont).Result))) {
-                r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("lecontinue"); while (r.Read())
-                    if (r.Name == "item") {
-                        string title = r.GetAttribute("title");
-                        if (title == null) continue;
-                        string comment = r.GetAttribute("comment") ?? "";
-                        if (!deletedfiles.ContainsKey(title) && !invalid_reasons_for_deletion.IsMatch(comment))
-                            deletedfiles.Add(title, new logrecord { deleter = r.GetAttribute("user"), comment = comment });
-                    }
-            }
+        while (cont != null) {
+            var r = new XmlTextReader(new StringReader(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&lecontinue=" + cont).Result));
+            r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("lecontinue"); while (r.Read())
+                if (r.Name == "item") {
+                    string title = r.GetAttribute("title");
+                    if (title == null) continue;
+                    string comment = r.GetAttribute("comment") ?? "";
+                    if (!deletedfiles.ContainsKey(title) && !invalid_reasons_for_deletion.IsMatch(comment))
+                        deletedfiles.Add(title, new logrecord { deleter = r.GetAttribute("user"), comment = comment });
+                }
+        }
         find_and_delete_usages(deletedfiles, true);
     }
     static void deleted_files_ru()
     {
         var deletedfiles = new Dictionary<string, logrecord>(); var replacedfiles = new Dictionary<string, logrecord>(); var usages_for_deletion = new HashSet<pair>(); var replacingpairs = new HashSet<pair>();
-        string cont = "", query = file_exclusion_query.Replace("{domain}", "ru.wikipedia"); var commons_importer_link = new Regex(@"commons.wikimedia.org/wiki/File:([^ ])", RegexOptions.IgnoreCase);
+        string cont = "", query = "https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=logevents&leprop=title|user|comment&leaction=delete/delete&lenamespace=6&lelimit=max&leend=" + now.AddDays(-1)
+            .ToString("yyyy-MM-ddTHH:mm:ss"); var commons_importer_link = new Regex(@"commons.wikimedia.org/wiki/File:([^ ])", RegexOptions.IgnoreCase);
         var file_is_replaced_rgx = new Regex("КБУ#Ф[178]|икисклад|ommons", RegexOptions.IgnoreCase); var inner_link_to_replacement_file = new Regex(@"\[\[(:?c:|:?commons:|)(File|Файл):([^\]]*)\]\]", RegexOptions.IgnoreCase);
         while (cont != null) {
             using (var r = new XmlTextReader(new StringReader(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&lecontinue=" + cont).Result))) {
@@ -271,7 +265,7 @@ class Program
                 while (r.Read()) {
                     if (r.NodeType == XmlNodeType.Element && r.Name == "page") { filename = r.GetAttribute("title").Substring(5); file_exists = r.GetAttribute("_idx")[0] != '-'; }
                     if (r.Name == "fu" && !file_exists && i(r.GetAttribute("ns")) % 2 == 0) {
-                        var page = r.GetAttribute("title"); string initial_text = site.GetStringAsync("https://ru.wikipedia.org/wiki/" + e(page) + "?action=raw").Result; string newname;
+                        var page = r.GetAttribute("title"); string initial_text = readpage(page); string newname;
                         try { newname = inner_link_to_replacement_file.Match(replacedfiles[rf].comment).Groups[3].Value; } catch { newname = commons_importer_link.Match(replacedfiles[rf].comment).Groups[1].Value; }
                         string rgxtext = filename.Replace(" ", "[ _]"); rgxtext = "(" + rgxtext + "|" + e(filename) + ")"; var rgx = new Regex(rgxtext, RegexOptions.IgnoreCase);
                         string new_page_text = rgx.Replace(initial_text, newname);
@@ -430,7 +424,7 @@ class Program
         while (r.Read())
             if (r.Name == "item") {
                 string text;
-                try { text = site.GetStringAsync("https://ru.wikipedia.org/wiki/" + e(r.GetAttribute("title")) + "?action=raw").Result; text = text.Substring(0, text.IndexOf("==")); text = infoboxrgx.Replace(text, ""); } catch { continue; }
+                try { text = readpage(r.GetAttribute("title")); text = text.Substring(0, text.IndexOf("==")); text = infoboxrgx.Replace(text, ""); } catch { continue; }
                 foreach (var x in regexes)
                     if (x.Value.IsMatch(text))
                         newpages[x.Key] += "*{{новая статья|" + r.GetAttribute("title") + "|" + r.GetAttribute("timestamp") + "|3=" + r.GetAttribute("user") + "}}\n";
@@ -561,7 +555,7 @@ class Program
                         string text = readpage(r.GetAttribute("title")); save("ru", r.GetAttribute("title"), rgx.Replace(text, ""), "удалены просроченные шаблоны");
                     }
     }
-    static Regex redir_rgx = new Regex(@"#\w*\[\[ *([^#\]]*) *\]\]");
+    static Regex redir_rgx = new Regex(@"#\w*\s*\[\[ *([^#\]]*) *\]\]");
     static void redirs_deletion()
     {
         var doc = new XmlDocument(); var result = site.GetAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&meta=tokens&type=csrf").Result; doc.LoadXml(result.Content.ReadAsStringAsync().Result);
@@ -570,7 +564,20 @@ class Program
         while (r.Read())
             if (r.Name == "cm")
                 legal_redirs.Add(r.GetAttribute("pageid"));
-        foreach (int ns in new int[] { 3, 1, 5, 7, 9, 11, 13, 15, 101, 103, 105, 107, 829 }) {
+
+        var r2 = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=querypage&qppage=BrokenRedirects&qplimit=max").Result));
+        while (r2.Read())
+            if (r2.Name == "page") {
+                string redir_for_deletion = r2.GetAttribute("title");
+                if (page_exists("ru.wikipedia", redir_for_deletion)) {
+                    string target = redir_rgx.Match(readpage(redir_for_deletion)).Groups[1].Value;
+                    if (always_redir(redir_for_deletion, true) && !page_exists("ru.wikipedia", target))
+                        site.PostAsync("https://ru.wikipedia.org/w/api.php", new MultipartFormDataContent { { new StringContent("delete"), "action" }, { new StringContent(redir_for_deletion), "title" },
+                            { new StringContent(token), "token" } });
+                }
+            }
+
+        foreach (int ns in new int[] { 1, 3, 5, 7, 9, 11, 13, 15, 101, 103, 105, 107, 829 }) {
             string cont = "", query = "https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=allredirects&arprop=title|ids&arnamespace=" + ns + "&arlimit=max";
             while (cont != null) {
                 var r4 = new XmlTextReader(new StringReader(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&arcontinue=" + e(cont)).Result));
@@ -590,17 +597,6 @@ class Program
                     }
             }
         }
-        var r2 = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=querypage&qppage=BrokenRedirects&qplimit=max").Result));
-        while (r2.Read())
-            if (r2.Name == "page") {
-                string redir_for_deletion = r2.GetAttribute("title");
-                if (page_exists("ru.wikipedia", redir_for_deletion)) {
-                    string target = redir_rgx.Match(readpage(redir_for_deletion)).Groups[1].Value;
-                    if (always_redir(redir_for_deletion, true) && !page_exists("ru.wikipedia", target))
-                        site.PostAsync("https://ru.wikipedia.org/w/api.php", new MultipartFormDataContent { { new StringContent("delete"), "action" }, { new StringContent(redir_for_deletion), "title" },
-                            { new StringContent(token), "token" } });
-                }
-            }
     }
     static bool always_redir(string page, bool title)
     {
@@ -775,7 +771,8 @@ class Program
         try { flag_lists(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { redirs_deletion(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { astro_update(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
-        try { exclude_deleted_files(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
+        try { deleted_files_ru(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
+        try { deleted_files_commons(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { main_inc_bot(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { redirs_deletion(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
         try { orphan_nonfree_files(); } catch (Exception e) { Console.WriteLine(e.ToString()); }
