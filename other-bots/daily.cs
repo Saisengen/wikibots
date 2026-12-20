@@ -26,6 +26,7 @@ class Program
     static string e(string input) { return Uri.EscapeDataString(input); } static int i(Object input) { return Convert.ToInt32(input); }
     static string readpage(string input) { return site.GetStringAsync("https://ru.wikipedia.org/wiki/" + e(input) + "?action=raw").Result; }
     static bool page_exists(string domain, string pagename) { return !site.GetStringAsync("https://" + domain + ".org/w/api.php?action=query&format=xml&prop=info&titles=" + e(pagename)).Result.Contains("page _idx=\"-1\""); }
+    static bool page_exists(string pagename) { return page_exists("ru.wikipedia", pagename); }
     static string escape_comment(string comment)
     {
         if (comment == null)
@@ -50,7 +51,7 @@ class Program
             new MultipartFormDataContent { { new StringContent("edit"), "action" }, { new StringContent(title), "title" }, { new StringContent(text), "text" }, { new StringContent("xml"), "format" },
                 { new StringContent(comment), "summary" }, { new StringContent(token), "token" }/*, { new StringContent("1"), "bot" }*/ }).Result.Content.ReadAsStringAsync().Result;
     }
-    static void rsave(string title, string text) { save("ru", title, text, ""); }
+    static void save(string title, string text) { save("ru", title, text, ""); }
     static void astro_update()
     {
         string github_base_url = "https://raw.githubusercontent.com/Saisengen/wikibots/refs/heads/main/astro-updater/";
@@ -73,7 +74,7 @@ class Program
                         if (!newtext.StartsWith("<") && newtext.Length > 0 && (title.StartsWith("Список") && newtext.StartsWith("'''{{subst") || title.StartsWith("Шаблон:") && title != "Шаблон:Звёзды по созвездиям")) {
                             var oldtext = readpage(title); if (!newtext.StartsWith("upstream") && !newtext.StartsWith("SPARQL") && Math.Abs(oldtext.Length - newtext.Length) > 2) {
                                 if (oldtext.Length - newtext.Length < 2048)
-                                    rsave(title, newtext);
+                                    save(title, newtext);
                                 else { var w = new StreamWriter(title + ".txt"); w.Write(newtext); w.Close(); }
                             }
                         }
@@ -100,7 +101,7 @@ class Program
                         }
                     }
             }
-        rsave("u:MBH/Переименованные категории с недоперенесёнными страницами", result + "\n|}");
+        save("u:MBH/Переименованные категории с недоперенесёнными страницами", result + "\n|}");
 
         result = "{{Плавающая шапка таблицы}}<center>См. также [[/За всё время]].\n{|class=\"standard sortable ts-stickytableheader\"\n!Таймстамп!!Имя (страниц в категории)!!Юзер!!Коммент";
         r = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&list=logevents&format=xml&leprop=title|user|timestamp|comment|details&leaction=delete/delete&lenamespace=14&lelimit=max").Result));
@@ -117,7 +118,7 @@ class Program
                         }
                     }
             }
-        rsave("u:MBH/Удалённые категории со страницами", result += "\n|}");
+        save("u:MBH/Удалённые категории со страницами", result += "\n|}");
     }
     static void cheka_update()
     {
@@ -163,7 +164,7 @@ class Program
                         }
             }
         end: save("ru", "ВП:Коллективные итоги на КУ", cheka_current_text, new_nominated);
-            rsave("ВП:Коллективные итоги на КУ/Пропущенное", excluded_pages);
+            save("ВП:Коллективные итоги на КУ/Пропущенное", excluded_pages);
         }
     }
     static string iso_to_ru_date(string date)
@@ -177,9 +178,10 @@ class Program
         }
         catch { return "error"; }
     }
-    static void delete_transclusion(pair dp, bool isCommons)
+    static bool file_was_deleted_on_commons;
+    static void delete_transclusion(string file, string user, string comment, string page, bool file_was_deleted_on_commons)
     {
-        string initial_text = readpage(dp.page); string new_page_text = initial_text; string filename = dp.file[4] == ':' ? dp.file.Substring(5) : dp.file;
+        string initial_text = readpage(page); string new_page_text = initial_text; string filename = file[4] == ':' ? file.Substring(5) : file;
         string rgxtext = Regex.Escape(filename).Replace(@"\ ", "[ _]+"); rgxtext = "(" + rgxtext + "|" + e(filename) + ")";
         var r2 = new Regex(@" *\[\[\s*(file|image|файл|изображение):\s*" + rgxtext + @"\s*(?:\|(?:[^[\]]+|\[\[[^[\]]*\]\]|\[[^[\]]*\])*)?\]\]", RegexOptions.IgnoreCase);
         var r3 = new Regex(@" *<\s*gallery[^>]*>\s*(file|image|файл|изображение):\s*" + rgxtext + @"[^\n]*<\s*/gallery\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline);
@@ -193,50 +195,39 @@ class Program
         new_page_text = r6.Replace(new_page_text, ""); new_page_text = r7.Replace(new_page_text, ""); new_page_text = r8.Replace(new_page_text, "$1"); new_page_text = r9.Replace(new_page_text, "$1");
         if (new_page_text != initial_text)
             try {
-                string comment = "[[file:" + filename + "]] удалён [[user:" + dp.deletion_data.deleter + "]] по причине " + dp.deletion_data.comment;
-                save("ru", dp.page, new_page_text, isCommons ? comment.Replace("[[", "[[c:") : comment);
-                if (dp.page.StartsWith("Шаблон:")) {
+                comment = "[[file:" + filename + "]] удалён [[user:" + user + "]] по причине " + comment;
+                save("ru", page, new_page_text, file_was_deleted_on_commons ? comment.Replace("[[", "[[c:") : comment);
+                if (page.StartsWith("Шаблон:")) {
                     string logpage_text = readpage("u:MBH/Шаблоны с удалёнными файлами");
-                    rsave("u:MBH/Шаблоны с удалёнными файлами", logpage_text + "\n* [[" + dp.page + "]]");
+                    save("u:MBH/Шаблоны с удалёнными файлами", logpage_text + "\n* [[" + page + "]]");
                 }
             } catch (Exception e) { Console.WriteLine(e.ToString()); }
     }
-    static void find_and_delete_usages(Dictionary<string, logrecord> deletedfiles, bool iscommons)
+    static void find_and_delete_usages(string file, string user, string comment, bool file_was_deleted_on_commons)
     {
-        foreach (var df in deletedfiles.Keys.ToList()) {
-            if (page_exists("ru.wikipedia", df))
-                deletedfiles.Remove(df);
-            using (var r = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&prop=fileusage&fuprop=title&fulimit=max&titles=" +
-                e(df)).Result))) {
-                bool file_is_used = true; string ru_filename = ""; while (r.Read()) {
-                    if (r.NodeType == XmlNodeType.Element && r.Name == "page") { ru_filename = r.GetAttribute("title"); file_is_used = r.GetAttribute("_idx")[0] != '-'; }
-                    if (r.Name == "fu" && !file_is_used) {
-                        int ns = i(r.GetAttribute("ns"));
-                        if (ns % 2 == 0 && ns != 4 && ns != 104 && ns != 106)
-                            try { delete_transclusion(new pair { file = ru_filename, deletion_data = deletedfiles[ru_filename.Replace("Файл:", "File:")], page = r.GetAttribute("title") }, iscommons); }
-                            catch { try { delete_transclusion(new pair { file = ru_filename, deletion_data = deletedfiles[ru_filename], page = r.GetAttribute("title") }, iscommons); } catch { } }
-                    }
-                }
+        var r = new XmlTextReader(new StringReader(site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&prop=fileusage&fuprop=title&fulimit=max&titles=" + e(file)).Result));
+        while (r.Read())
+            if (r.Name == "fu" && !page_exists(file)) {
+                int ns = i(r.GetAttribute("ns"));
+                if (ns % 2 == 0 && ns != 4 && ns != 104 && ns != 106)
+                    delete_transclusion(file, user, comment, r.GetAttribute("title"), file_was_deleted_on_commons);
             }
-        }
     }
     static void deleted_files_commons()
     {
-        var deletedfiles = new Dictionary<string, logrecord>(); string cont = "", query = "https://commons.wikimedia.org/w/api.php?action=query&format=xml&list=logevents&leprop=title|user|comment&leaction=" +
-            "delete/delete&lenamespace=6&lelimit=max&leend=" + now.AddDays(-1).ToString("yyyy-MM-ddTHH:mm:ss");
+        string cont = "", query = "https://commons.wikimedia.org/w/api.php?action=query&format=xml&list=logevents&leprop=title|user|comment&leaction=delete/delete&lenamespace=6&lelimit=max&leend=" + now.AddDays(-1).ToString("yyyy-MM-ddTHH:mm:ss");
         var invalid_reasons_for_deletion = new Regex("temporary|maintenance|old revision|redirect", RegexOptions.IgnoreCase);
         while (cont != null) {
-            var r = new XmlTextReader(new StringReader(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&lecontinue=" + cont).Result));
+            var a = cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&lecontinue=" + cont).Result;
+            var r = new XmlTextReader(new StringReader(a));
             r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("lecontinue"); while (r.Read())
                 if (r.Name == "item") {
-                    string title = r.GetAttribute("title");
-                    if (title == null) continue;
+                    string title = r.GetAttribute("title"); if (title == null) continue;
                     string comment = r.GetAttribute("comment") ?? "";
-                    if (!deletedfiles.ContainsKey(title) && !invalid_reasons_for_deletion.IsMatch(comment))
-                        deletedfiles.Add(title, new logrecord { deleter = r.GetAttribute("user"), comment = comment });
+                    if (!invalid_reasons_for_deletion.IsMatch(comment) && !page_exists(title))
+                        find_and_delete_usages(title, r.GetAttribute("user"), comment, true);
                 }
         }
-        find_and_delete_usages(deletedfiles, true);
     }
     static void deleted_files_ru()
     {
@@ -248,13 +239,13 @@ class Program
             using (var r = new XmlTextReader(new StringReader(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&lecontinue=" + cont).Result))) {
                 r.Read(); r.Read(); r.Read(); cont = r.GetAttribute("lecontinue"); while (r.Read())
                     if (r.Name == "item" && r.GetAttribute("title") != null) {
-                        string comm = r.GetAttribute("comment") ?? ""; string filename = r.GetAttribute("title");
+                        string comment = r.GetAttribute("comment") ?? ""; string filename = r.GetAttribute("title");
                         if (!page_exists("commons.wikimedia", "file:" + filename.Substring(5)))
-                            if (file_is_replaced_rgx.IsMatch(comm) && ((inner_link_to_replacement_file.IsMatch(comm) && inner_link_to_replacement_file.Match(comm).Groups[3].Value != filename.Substring(5))
-                                || (commons_importer_link.IsMatch(comm) && commons_importer_link.Match(comm).Groups[1].Value != filename.Substring(5))) && !replacedfiles.ContainsKey(filename))
-                                replacedfiles.Add(filename, new logrecord { deleter = r.GetAttribute("user"), comment = comm });
-                            else if (!deletedfiles.ContainsKey(filename))
-                                deletedfiles.Add(filename, new logrecord { deleter = r.GetAttribute("user"), comment = comm });
+                            if (file_is_replaced_rgx.IsMatch(comment) && ((inner_link_to_replacement_file.IsMatch(comment) && inner_link_to_replacement_file.Match(comment).Groups[3].Value != filename.Substring(5))
+                                || (commons_importer_link.IsMatch(comment) && commons_importer_link.Match(comment).Groups[1].Value != filename.Substring(5))) && !replacedfiles.ContainsKey(filename))
+                                replacedfiles.Add(filename, new logrecord { deleter = r.GetAttribute("user"), comment = comment });
+                            else
+                                find_and_delete_usages(filename, r.GetAttribute("user"), comment, true);
                     }
             }
         }
@@ -275,7 +266,6 @@ class Program
                     }
                 }
             }
-        find_and_delete_usages(deletedfiles, false);
     }
     public class flagsRoot { public Dictionary<string, HashSet<string>> userSet; public List<string> users_talkLinkOnly; }
     static flagsRoot bigResult = new flagsRoot() {
@@ -310,8 +300,8 @@ class Program
             if (list.Key != "bots")
                 list.Value.ExceptWith(bigResult.userSet["bots"]);
         bigResult.userSet.Remove("bots");
-        rsave("MediaWiki:Gadget-markothers.json", little_result);
-        rsave("MediaWiki:Gadget-markadmins.json", JsonConvert.SerializeObject(bigResult));
+        save("MediaWiki:Gadget-markothers.json", little_result);
+        save("MediaWiki:Gadget-markadmins.json", JsonConvert.SerializeObject(bigResult));
     }
     static string serialize(HashSet<string> list, bool little_flag)
     {
@@ -373,7 +363,7 @@ class Program
                     "&rvlimit=max&titles=" + e(incname)).Result);
                     if (now - history.query.pages[0].revisions.Last().timestamp > new TimeSpan(14, 0, 0, 0) && now - history.query.pages[0].revisions.First().timestamp > new TimeSpan(7, 0, 0, 0)) {
                         string newname = incname.Substring(10); string warning_text = "";
-                        if (page_exists("ru.wikipedia", newname)) {
+                        if (page_exists(newname)) {
                             warning_text = " ВНИМАНИЕ: статья [[:" + newname + "]] уже существует."; newname += " (из Инкубатора)";
                         }
                         if (site.GetStringAsync("https://ru.wikipedia.org/w/api.php?action=query&format=xml&prop=info&inprop=protection&titles=" + e(newname)).Result.Contains("level=\"sysop\"")) {
@@ -410,8 +400,8 @@ class Program
             }
         if (num_of_nominated_pages > 0) {
             string afd_text = "";
-            afd_text = page_exists("ru.wikipedia", afd_pagename) ? readpage(afd_pagename) : "{{КУ-Навигация}}\n\n";
-            rsave(afd_pagename, afd_text + afd_addition);
+            afd_text = page_exists(afd_pagename) ? readpage(afd_pagename) : "{{КУ-Навигация}}\n\n";
+            save(afd_pagename, afd_text + afd_addition);
         }
     }
     static void new_pages()
@@ -431,7 +421,7 @@ class Program
             }
         foreach (var n in newpages)
             if (n.Value != "")
-                rsave(n.Key, n.Value);
+                save(n.Key, n.Value);
     }
     static void nonfree_files_in_nonmain_ns()
     {
@@ -459,7 +449,7 @@ class Program
                     if (text != initialtext) {
                         save("ru", title, text, "удаление несвободного файла из служебных пространств");
                         if (r.GetAttribute("ns") == "10") {
-                            string tracktext = readpage("u:MBH/Шаблоны с удалёнными файлами"); rsave("u:MBH/Шаблоны с удалёнными файлами", tracktext + "\n* [[" + title + "]]");
+                            string tracktext = readpage("u:MBH/Шаблоны с удалёнными файлами"); save("u:MBH/Шаблоны с удалёнными файлами", tracktext + "\n* [[" + title + "]]");
                         }
                     }
                 }
@@ -517,11 +507,11 @@ class Program
                     try {
                         string using_page_text = readpage(page);
                         if (!redirrx.IsMatch(using_page_text))
-                            rsave(page, using_page_text + "\n");
+                            save(page, using_page_text + "\n");
                         else {
                             string redirect_target_page = redirrx.Match(using_page_text).Groups[1].Value;
                             string target_page_text = readpage(redirect_target_page);
-                            rsave(redirect_target_page, target_page_text + "\n");
+                            save(redirect_target_page, target_page_text + "\n");
                         }
                     }
                     catch { continue; }
@@ -569,15 +559,15 @@ class Program
         while (r2.Read())
             if (r2.Name == "page") {
                 string redir_for_deletion = r2.GetAttribute("title");
-                if (page_exists("ru.wikipedia", redir_for_deletion)) {
+                if (page_exists(redir_for_deletion)) {
                     string target = redir_rgx.Match(readpage(redir_for_deletion)).Groups[1].Value;
-                    if (always_redir(redir_for_deletion, true) && !page_exists("ru.wikipedia", target))
+                    if (always_redir(redir_for_deletion, true) && !page_exists(target))
                         site.PostAsync("https://ru.wikipedia.org/w/api.php", new MultipartFormDataContent { { new StringContent("delete"), "action" }, { new StringContent(redir_for_deletion), "title" },
                             { new StringContent(token), "token" } });
                 }
             }
 
-        foreach (int ns in new int[] { 1, 3, 5, 7, 9, 11, 13, 15, 101, 103, 105, 107, 829 }) {
+        foreach (int ns in new int[] { 1, 5, 7, 9, 11, 13, 15, 101, 103, 105, 107, 829 }) {
             string cont = "", query = "https://ru.wikipedia.org/w/api.php?action=query&format=xml&list=allredirects&arprop=title|ids&arnamespace=" + ns + "&arlimit=max";
             while (cont != null) {
                 var r4 = new XmlTextReader(new StringReader(cont == "" ? site.GetStringAsync(query).Result : site.GetStringAsync(query + "&arcontinue=" + e(cont)).Result));
@@ -627,7 +617,7 @@ class Program
                 r.Read(); string newns = r.GetAttribute("target_ns"); if (newns != "0") continue; string newtitle = r.GetAttribute("target_title");
                 result += "\n|-" + (apatusers.Contains(user) ? "" : "style=\"background-color:#fcc\"") + "\n|" + date + "||[[:" + oldtitle + "]]||[[:" + newtitle + "]]||{{u|" + user + "}}||" + comment;
             }
-        rsave("ВП:Страницы, перенесённые в пространство статей", result + "\n|}");
+        save("ВП:Страницы, перенесённые в пространство статей", result + "\n|}");
     }
     static void unlicensed_files()
     {
@@ -666,7 +656,7 @@ class Program
                         }
                     }
                 }
-        rsave("Проект:Патрулирование/Непроверенные вне ОП", result);
+        save("Проект:Патрулирование/Непроверенные вне ОП", result);
     }
     static void user_activity_stats_days()
     {
@@ -688,7 +678,7 @@ class Program
         string result = "{{#switch:{{{1}}}\n";
         foreach (var r in days.OrderBy(r => r.Value))
             result += "|" + r.Key + "=" + r.Value + "\n";
-        rsave("Шаблон:User activity stats/days", result + "|}}");        
+        save("Шаблон:User activity stats/days", result + "|}}");        
     }
     static void user_activity_stats_edits()
     {
@@ -715,7 +705,7 @@ class Program
         foreach (var v in edits.OrderByDescending(v => v.Value))
             if (v.Value > 0)
                 result += "|" + v.Key + "=" + v.Value + "\n";
-        rsave("Шаблон:User activity stats/edits", result + "|}}");
+        save("Шаблон:User activity stats/edits", result + "|}}");
     }
     static void zsf_archiving()
     {
@@ -755,10 +745,10 @@ class Program
                 default: continue;
             }
             zsftext = zsftext.Replace(threadtext, "");
-            try { string archivetext = readpage(archivepage); rsave(archivepage, archivetext + threadtext); } catch { rsave(archivepage, threadtext); }
+            try { string archivetext = readpage(archivepage); save(archivepage, archivetext + threadtext); } catch { save(archivepage, threadtext); }
         }
         if (zsftext != initialtext)
-            rsave("Википедия:Заявки на снятие флагов", zsftext);
+            save("Википедия:Заявки на снятие флагов", zsftext);
     }
     static void Main()
     {
